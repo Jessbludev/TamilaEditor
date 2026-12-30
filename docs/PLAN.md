@@ -247,3 +247,7 @@ distingue la skill es la **disciplina del entregable**, no la profundidad del an
 Cerrar la Fase 1 (binario que corre y muestra los 15 paneles bajo Xvfb con captura) y
 contestar las 4 decisiones abiertas de la sección 8. Con eso, la Fase 2 — contrato de
 paneles y SDK de comunicación — tiene la base sobre la que escribir.
+
+## Micro IDE (diseño 2026-12-30)
+
+La jerarquía, responsabilidades, ciclo LSP, contrato de documentos, Build Orchestrator y ABI futura están definidos en [`IDE-ARCHITECTURE.md`](IDE-ARCHITECTURE.md) y ADR-0006. La fase actual es estructura/contratos; la conexión runtime queda para la siguiente fase.

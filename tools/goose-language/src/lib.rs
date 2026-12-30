@@ -4,8 +4,10 @@
 //! toolchain oficial con argumentos separados (sin shell), captura diagnósticos
 //! y expone el proceso LSP para que el host pueda conectarle un cliente JSON-RPC.
 
+pub mod worker;
+
 use std::ffi::OsString;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
 use serde_json::{json, Value};
@@ -165,13 +167,13 @@ mod tests {
 
 
 /// Cliente LSP síncrono mínimo; ejecutar desde un worker, nunca desde render.
-pub struct GooseLsp { child: Child, input: ChildStdin, output: BufReader<ChildStdout>, next_id: u64, initialized: bool }
+pub struct GooseLsp { child: Child, input: ChildStdin, output: BufReader<ChildStdout>, next_id: u64, initialized: bool, pending: Vec<Value> }
 impl GooseLsp {
     pub fn start(compiler: &GooseCompiler) -> Result<Self, GooseError> {
         let mut child = compiler.spawn_lsp()?;
         let input = child.stdin.take().ok_or_else(|| GooseError::Io(io::Error::other("LSP stdin no disponible")))?;
         let output = child.stdout.take().ok_or_else(|| GooseError::Io(io::Error::other("LSP stdout no disponible")))?;
-        Ok(Self { child, input, output: BufReader::new(output), next_id: 1, initialized: false })
+        Ok(Self { child, input, output: BufReader::new(output), next_id: 1, initialized: false, pending: Vec::new() })
     }
     pub fn initialize(&mut self, root_uri: &str) -> Result<Value, GooseError> {
         let result = self.request("initialize", json!({"processId":std::process::id(),"rootUri":root_uri,
@@ -189,7 +191,7 @@ impl GooseLsp {
         self.ensure_initialized()?; self.notify("textDocument/didClose",json!({"textDocument":{"uri":uri}}))
     }
     /// Devuelve el siguiente mensaje del servidor; el host enruta publishDiagnostics.
-    pub fn read_message(&mut self)->Result<Value,GooseError>{read_lsp_message(&mut self.output)}
+    pub fn read_message(&mut self)->Result<Value,GooseError>{ if !self.pending.is_empty() { return Ok(self.pending.remove(0)); } read_lsp_message(&mut self.output) }
     pub fn shutdown(&mut self)->Result<(),GooseError>{
         if self.initialized { let _=self.request("shutdown",Value::Null)?; self.notify("exit",Value::Null)?; self.initialized=false; }
         let _=self.child.wait(); Ok(())
@@ -199,10 +201,14 @@ impl GooseLsp {
     fn request(&mut self,method:&str,params:Value)->Result<Value,GooseError>{
         let id=self.next_id; self.next_id+=1;
         write_lsp_message(&mut self.input,&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))?;
-        loop { let msg=self.read_message()?; if msg.get("id").and_then(Value::as_u64)==Some(id) {
-            if let Some(error)=msg.get("error"){return Err(GooseError::Io(io::Error::other(format!("LSP {method}: {error}"))))}
-            return Ok(msg.get("result").cloned().unwrap_or(Value::Null));
-        }}
+        loop { let msg=read_lsp_message(&mut self.output)?;
+            if msg.get("id").and_then(Value::as_u64)==Some(id) {
+                if let Some(error)=msg.get("error"){return Err(GooseError::Io(io::Error::other(format!("LSP {method}: {error}"))))}
+                return Ok(msg.get("result").cloned().unwrap_or(Value::Null));
+            }
+            // Preserve notifications such as publishDiagnostics received while waiting.
+            self.pending.push(msg);
+        }
     }
 }
 fn write_lsp_message(w:&mut impl Write,v:&Value)->Result<(),GooseError>{
@@ -237,5 +243,15 @@ mod lsp_protocol_tests {
     fn rejects_missing_content_length() {
         let error = read_lsp_message(&mut Cursor::new(b"Content-Type: application/vscode-jsonrpc\r\n\r\n{}".to_vec())).unwrap_err();
         assert!(error.to_string().contains("Content-Length"));
+    }
+}
+
+
+impl Drop for GooseLsp {
+    fn drop(&mut self) {
+        if self.child.try_wait().ok().flatten().is_none() {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
     }
 }

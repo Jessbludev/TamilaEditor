@@ -21,13 +21,13 @@ kati, crypto, packaging, network, store, tools, ffi, zigine, core, editor
 | Rust (paquetes, tools, goose-language, build-orchestrator, hmf) | compila y pasa tests; Goose no instalado, sin smoke test |
 | kati | secciones v2 (Zig) y pasos lib/cli; parche C/C++ pendiente |
 | zigine + HMF | compila; lector HMF en zigine; falta src/bench |
-| editor | viewport HMF, riel, ShaderForge, Tools (vistas informativas); sin editor de texto |
+| editor | viewport HMF, riel, ShaderForge, Tools; estructura Micro IDE definida, sin editor de texto conectado |
 | platform/ | tests, puerta de calidad y ABI desde C en verde; platform-release sin ejecutar |
 | core/audio | sin conectar a build.zig ni al editor |
 
 ## Siguientes, en orden
-1. Outliner, Inspector y Timeline con datos del modelo cargado.
-2. Micro IDE: editor de texto para Goose, con LSP en un worker y diagnósticos.
-3. Orquestador de build conectado a la IU y a platform/targets.
+1. Micro IDE: editor de texto Goose, worker LSP, documentos y diagnósticos.
+2. Build Orchestrator conectado a la IU y a platform/targets.
+3. Outliner, Inspector y Timeline con datos del modelo cargado.
 4. Viewport: PBR, morphs, skinning en GPU.
 5. ffi (libtamila.a) y audio.

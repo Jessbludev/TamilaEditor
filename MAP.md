@@ -8,6 +8,7 @@ Mapa mínimo de propiedad y coste. Core/editor son Zig; render UI es ImGui/GLFW 
 | `editor/panels.zig` | Montaje de docks del editor; dueño: editor Zig | Por frame; ShaderForge O(Nv), Nv ≤ 64 | UI no genera shader ni consulta datos remotos. |
 | `editor/shaderforge.zig` | Estado de edición, controles, export y worker; dueño: módulo ShaderForge Zig | Draw O(Nv); operaciones de archivo sólo por acción | Graph es snapshot; UI sólo sondea worker con `tryLock`; no compila en frame. |
 | `editor/imgui_bridge.h/.cpp` | Widgets mínimos C ABI, ventana, tema y docks; dueño: shell C++ | Widgets O(1), eventos O(eventos pendientes) | Nada de lógica ShaderForge ni salida de logs. |
+| `editor/ide/*.zig` | Host del Micro IDE: workspace, documentos, diagnósticos, lifecycle y estado de build; dueño: editor Zig | Frame: O(eventos consumidos), colas acotadas | Sin I/O de procesos ni framing JSON-RPC en hilo UI. |
 | `core/shading/graph.zig` | Grafo fijo y emisor GLSL Vulkan; dueño: core shading | Cold path O(N+E+S), N ≤ 64, E ≤ 192 | Sin malloc; validar referencias, ciclos y salida antes de exportar. |
 | `tools/shader_editor/README.md` | Contratos, límites y responsabilidades | Documentación | Persistencia/compilación GPU/revisión SPIR-V fuera del panel actual. |
 | `tools/shader_editor/schemas/shader_graph.schema.json` | Contrato interoperable de grafo v1 | E/S cold path | IDs contiguos; tipos nativos añadidos a schema v1. |
