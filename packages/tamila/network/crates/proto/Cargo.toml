@@ -1,0 +1,11 @@
+[package]
+name = "tamila-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Wire format de Tamila: buffers binarios, contratos de mensaje, envelope con CRC y negociación de versión"
+
+[dependencies]
+tamila-b3.workspace = true
+crc32fast = "1"
+thiserror.workspace = true

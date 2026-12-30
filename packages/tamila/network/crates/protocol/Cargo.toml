@@ -1,0 +1,11 @@
+[package]
+name = "tamila-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Protocolo del editor: mensajes tipados por grupos (project, asset, plugin, diagnostics) y dispatcher"
+
+[dependencies]
+tamila-b3.workspace = true
+tamila-proto.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,54 @@
+{
+  "schema": "kati-target/1",
+  "id": "xbox-series",
+  "title": "Xbox Series X|S (GDK)",
+  "triple": "x86_64-microsoft-xbox",
+  "os": "xbox-series",
+  "arch": "x86_64",
+  "endianness": "little",
+  "family": "console",
+  "console": true,
+  "toolchain": {
+    "kind": "console-sdk",
+    "zig_target": "x86_64-microsoft-xbox",
+    "probe": [],
+    "min_version": "0.17.1",
+    "sdk_env": "KATI_SDK_XBOX",
+    "build": [],
+    "cwd": "third_party/kati/zig"
+  },
+  "artifacts": [
+    {
+      "kind": "static-lib",
+      "name": "kati",
+      "path": "lib/libkati.a"
+    },
+    {
+      "kind": "exe",
+      "name": "kati-cli",
+      "path": "bin/kati"
+    }
+  ],
+  "features": {
+    "compression": true,
+    "mux": true,
+    "schema": true,
+    "big_endian": false
+  },
+  "package": {
+    "archive": "tar.gz",
+    "strip": true,
+    "layout": "prefix"
+  },
+  "certification": "Xbox",
+  "certification_checks": [
+    "integridad de guardados",
+    "quick resume",
+    "TRC equivalente de Xbox"
+  ],
+  "notes": "El GDK publico sirve para PC; el GDK de consola es confidencial. El perfil separa ambos casos.",
+  "store": {
+    "name": "Partner Center",
+    "submission": "Microsoft GDK"
+  }
+}

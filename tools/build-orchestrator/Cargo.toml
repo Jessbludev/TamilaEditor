@@ -1,0 +1,10 @@
+[package]
+name = "tamila-build"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Orquestador determinista de builds multiplataforma para TamilaEditor Lab"
+
+[lib]
+name = "tamila_build"
+path = "src/lib.rs"

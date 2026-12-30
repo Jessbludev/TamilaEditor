@@ -1,0 +1,58 @@
+{
+  "schema": "kati-target/1",
+  "id": "macos-arm64",
+  "title": "macOS Apple Silicon",
+  "triple": "aarch64-macos",
+  "os": "macos",
+  "arch": "aarch64",
+  "endianness": "little",
+  "family": "desktop",
+  "console": false,
+  "toolchain": {
+    "kind": "zig",
+    "zig_target": "aarch64-macos",
+    "probe": [
+      "zig"
+    ],
+    "min_version": "0.17.1",
+    "sdk_env": null,
+    "build": [
+      "zig",
+      "build",
+      "-Dtarget=aarch64-macos",
+      "-Doptimize=fast",
+      "--prefix",
+      "{out}"
+    ],
+    "cwd": "third_party/kati/zig"
+  },
+  "artifacts": [
+    {
+      "kind": "static-lib",
+      "name": "kati",
+      "path": "lib/libkati.a"
+    },
+    {
+      "kind": "exe",
+      "name": "kati-cli",
+      "path": "bin/kati"
+    }
+  ],
+  "features": {
+    "compression": true,
+    "mux": true,
+    "schema": true,
+    "big_endian": false
+  },
+  "package": {
+    "archive": "tar.gz",
+    "strip": true,
+    "layout": "prefix"
+  },
+  "min_host_os": "macOS 11.0+",
+  "notes": "Cross-compile desde Linux con Zig (libSystem stub). La firma y la notarizacion son pasos del portal de Apple, fuera del repo.",
+  "store": {
+    "name": "Mac App Store / Direct",
+    "submission": "notarization + stapling fuera del repo"
+  }
+}

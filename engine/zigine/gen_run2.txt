@@ -1,0 +1,14 @@
+1/13 gen_test_root.test_0...OK
+2/13 gen.texture.generator_test.test.noise fbm produces values in approx [-1, 1]...OK
+3/13 gen.texture.generator_test.test.noise is deterministic for same seed...OK
+4/13 gen.texture.generator_test.test.different seeds produce different values...OK
+5/13 gen.texture.generator_test.test.generate produces correct buffer sizes...OK
+6/13 gen.texture.generator_test.test.albedo alpha channel is 255...OK
+7/13 gen.texture.generator_test.test.normal map Z component is mostly high (up-facing)...OK
+8/13 gen.texture.generator_test.test.writePng creates a non-empty file...OK
+9/13 gen.noise.fastnoise.test.reference all...OK
+10/13 gen.noise.fastnoise.test.range of all 2D noise/fractal combinations...OK
+11/13 gen.noise.fastnoise.test.range of all 3D noise/fractal combinations...OK
+12/13 gen.noise.fastnoise.test.range of all 2D cellular return/distance combinations (f64)...OK
+13/13 gen.noise.fastnoise.test.range of all 3D cellular return/distance combinations...OK
+All 13 tests passed.

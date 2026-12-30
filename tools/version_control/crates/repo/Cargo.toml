@@ -1,0 +1,21 @@
+[package]
+name = "tamila-vcs-repo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Repositorio del VCS de Tamila: working tree, commits, refs, autosave (shadow-ref), checkout seguro, GC, RepoFs y tool"
+
+[dependencies]
+tamila-vcs-core.workspace = true
+tamila-vcs-store.workspace = true
+tamila-b3.workspace = true
+tamila-compressor.workspace = true
+tamila-format.workspace = true
+tamila-unpack.workspace = true
+tamila-fs.workspace = true
+tamila-tool-api.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

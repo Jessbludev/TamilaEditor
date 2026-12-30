@@ -1,0 +1,58 @@
+{
+  "schema": "kati-target/1",
+  "id": "android-arm64",
+  "title": "Android ARM64",
+  "triple": "aarch64-linux-android",
+  "os": "android",
+  "arch": "aarch64",
+  "endianness": "little",
+  "family": "mobile",
+  "console": false,
+  "toolchain": {
+    "kind": "ndk",
+    "zig_target": "aarch64-linux-android",
+    "probe": [
+      "zig"
+    ],
+    "min_version": "0.17.1",
+    "sdk_env": "ANDROID_NDK_HOME",
+    "build": [
+      "zig",
+      "build",
+      "-Dtarget=aarch64-linux-android",
+      "-Doptimize=fast",
+      "--prefix",
+      "{out}"
+    ],
+    "cwd": "third_party/kati/zig"
+  },
+  "artifacts": [
+    {
+      "kind": "static-lib",
+      "name": "kati",
+      "path": "lib/libkati.a"
+    },
+    {
+      "kind": "exe",
+      "name": "kati-cli",
+      "path": "bin/kati"
+    }
+  ],
+  "features": {
+    "compression": true,
+    "mux": true,
+    "schema": true,
+    "big_endian": false
+  },
+  "package": {
+    "archive": "tar.gz",
+    "strip": true,
+    "layout": "prefix"
+  },
+  "min_host_os": "Android 7.0 (API 24)+",
+  "notes": "El SDK de Android (NDK) es una dependencia del portal de Play, no del formato. Sin NDK el perfil se declara NOT_BUILT, nunca se falsea.",
+  "store": {
+    "name": "Google Play",
+    "submission": "App Bundle (AAB), API 36"
+  }
+}

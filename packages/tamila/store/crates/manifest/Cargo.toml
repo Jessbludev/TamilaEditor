@@ -1,0 +1,15 @@
+[package]
+name = "tamila-manifest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Manifiesto de plugins/MCP/herramientas del store: esquema, validación, capacidades y releases firmados"
+
+[dependencies]
+tamila-b3 = { workspace = true, features = ["serde"] }
+tamila-sign.workspace = true
+tamila-format.workspace = true
+serde.workspace = true
+semver.workspace = true
+toml = "0.8"
+thiserror.workspace = true

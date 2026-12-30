@@ -1,0 +1,6 @@
+.zig-cache/
+zig-out/
+target/
+platform/binary/
+__pycache__/
+*.tamila-tmp

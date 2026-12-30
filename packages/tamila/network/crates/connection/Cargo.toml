@@ -1,0 +1,13 @@
+[package]
+name = "tamila-connection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Transportes base del editor: TCP con framing, UDP con ventana anti-replay y control plane (handshake, keepalive)"
+
+[dependencies]
+tamila-b3.workspace = true
+tamila-proto.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+rand_core = { version = "0.6", features = ["getrandom"] }

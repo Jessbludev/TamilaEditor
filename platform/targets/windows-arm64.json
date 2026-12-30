@@ -1,0 +1,50 @@
+{
+  "schema": "kati-target/1",
+  "id": "windows-arm64",
+  "title": "Windows ARM64",
+  "triple": "aarch64-windows-msvc",
+  "os": "windows",
+  "arch": "aarch64",
+  "endianness": "little",
+  "family": "desktop",
+  "console": false,
+  "toolchain": {
+    "kind": "zig",
+    "zig_target": "aarch64-windows-msvc",
+    "probe": [
+      "zig"
+    ],
+    "min_version": "0.17.1",
+    "sdk_env": null,
+    "build": [
+      "zig",
+      "build",
+      "lib",
+      "-Dtarget=aarch64-windows-msvc",
+      "-Doptimize=fast",
+      "--prefix",
+      "{out}"
+    ],
+    "cwd": "third_party/kati/zig"
+  },
+  "artifacts": [
+    {
+      "kind": "static-lib",
+      "name": "kati",
+      "path": "lib/kati.lib"
+    }
+  ],
+  "features": {
+    "compression": true,
+    "mux": true,
+    "schema": true,
+    "big_endian": false
+  },
+  "package": {
+    "archive": "tar.gz",
+    "strip": true,
+    "layout": "prefix"
+  },
+  "min_host_os": "Windows 11 21H2+ / Windows 10 ARM64",
+  "notes": "El core es freestanding y se publica como libreria estatica. En los targets COFF la libreria se llama kati.lib, no libkati.a. El CLI es un host: usa el sistema operativo y todavia no compila para este target (ver docs/PLATFORM.md, limitaciones conocidas)."
+}

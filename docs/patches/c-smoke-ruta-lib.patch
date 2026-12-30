@@ -1,0 +1,60 @@
+--- /tmp/orig3/TamilaEditor/packages/tamila/tests/c_smoke.rs	2026-12-21 12:05:54.000000000 +0000
++++ tests/c_smoke.rs	2026-12-24 17:38:22.187164885 +0000
+@@ -7,8 +7,17 @@
+ }
+ 
+ fn static_lib() -> PathBuf {
+-    // target/<perfil>/deps/c_smoke-xxxx  →  target/<perfil>/libtamila.a
+-    let profile_dir = std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().to_path_buf();
++    // El ejecutable del test no siempre vive en target/<perfil>/deps/: segun como
++    // cargo resuelva el grafo, puede quedar en target/<perfil>/build/<pkg>/<hash>/out/.
++    // En vez de suponer cuantos niveles hay que subir, se busca hacia arriba el
++    // directorio que contiene "build/<pkg>": ese es el directorio del perfil.
++    let exe = std::env::current_exe().unwrap();
++    let profile_dir: PathBuf = exe
++        .ancestors()
++        .skip(1)
++        .find(|d| d.join("build").join("tamila-ffi").is_dir())
++        .map(|d| d.to_path_buf())
++        .unwrap_or_else(|| exe.parent().unwrap().parent().unwrap().to_path_buf());
+     // Siempre se reconstruye con las MISMAS features que este test: `cargo test` no regenera la staticlib y
+     // una copia vieja (p. ej. de otro conjunto de features) daría errores de enlace engañosos.
+     let mut cmd = Command::new(env!("CARGO"));
+@@ -17,8 +26,35 @@
+     if profile_dir.ends_with("release") { cmd.arg("--release"); }
+     assert!(cmd.status().unwrap().success(), "cargo build falló");
+     let lib = profile_dir.join("libtamila.a");
+-    assert!(lib.exists(), "no existe {}", lib.display());
+-    lib
++    if lib.exists() {
++        return lib;
++    }
++    // Fallback: la staticlib queda tambien en los directorios de salida del build
++    // script (target/<perfil>/build/tamila-ffi/<hash>/out/libtamila.a), que es la
++    // que enlaza el programa C. El hash cambia entre invocaciones, asi que se buscan
++    // todas y se toma la mas reciente en vez de suponer una ruta fija.
++    let build_dir = profile_dir.join("build").join("tamila-ffi");
++    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
++    if let Ok(entries) = std::fs::read_dir(&build_dir) {
++        for entry in entries.flatten() {
++            let candidate = entry.path().join("out").join("libtamila.a");
++            if let Ok(meta) = std::fs::metadata(&candidate) {
++                if let Ok(mtime) = meta.modified() {
++                    if best.as_ref().map_or(true, |(t, _)| mtime > *t) {
++                        best = Some((mtime, candidate));
++                    }
++                }
++            }
++        }
++    }
++    match best {
++        Some((_, path)) => path,
++        None => panic!(
++            "no se encuentra libtamila.a en {} ni en {}",
++            lib.display(),
++            build_dir.display()
++        ),
++    }
+ }
+ 
+ fn build_c(cc: &str, src: &str, exe: &std::path::Path) {

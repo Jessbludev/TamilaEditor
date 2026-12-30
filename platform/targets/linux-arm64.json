@@ -1,0 +1,53 @@
+{
+  "schema": "kati-target/1",
+  "id": "linux-arm64",
+  "title": "Linux ARM64 (glibc)",
+  "triple": "aarch64-linux-gnu",
+  "os": "linux",
+  "arch": "aarch64",
+  "endianness": "little",
+  "family": "desktop",
+  "console": false,
+  "toolchain": {
+    "kind": "zig",
+    "zig_target": "aarch64-linux-gnu",
+    "probe": [
+      "zig"
+    ],
+    "min_version": "0.17.1",
+    "sdk_env": null,
+    "build": [
+      "zig",
+      "build",
+      "-Dtarget=aarch64-linux-gnu",
+      "-Doptimize=fast",
+      "--prefix",
+      "{out}"
+    ],
+    "cwd": "third_party/kati/zig"
+  },
+  "artifacts": [
+    {
+      "kind": "static-lib",
+      "name": "kati",
+      "path": "lib/libkati.a"
+    },
+    {
+      "kind": "exe",
+      "name": "kati-cli",
+      "path": "bin/kati"
+    }
+  ],
+  "features": {
+    "compression": true,
+    "mux": true,
+    "schema": true,
+    "big_endian": false
+  },
+  "package": {
+    "archive": "tar.gz",
+    "strip": true,
+    "layout": "prefix"
+  },
+  "min_host_os": "glibc 2.28+"
+}

@@ -1,0 +1,1 @@
+en diseño y desarrollo, el store principal del editor para herramientas como complementos/plugins, MCP u otras herramientas que aun no se tienen previstas hasta llevar a cabo el desarrollo completo del editor y motor

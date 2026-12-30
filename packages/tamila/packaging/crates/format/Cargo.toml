@@ -1,0 +1,10 @@
+[package]
+name = "tamila-format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Formato de contenedor .tpk: header, chunks, índice y footer"
+
+[dependencies]
+tamila-b3.workspace = true
+thiserror.workspace = true

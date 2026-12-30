@@ -1,0 +1,12 @@
+[package]
+name = "tamila-ws"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WebSocket del editor: servidor/cliente con subprotocolos, límites de mensaje y pool de sockets con broadcast"
+
+[dependencies]
+tokio.workspace = true
+futures-util.workspace = true
+thiserror.workspace = true
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake"] }

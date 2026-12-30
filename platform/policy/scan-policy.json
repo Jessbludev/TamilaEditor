@@ -1,0 +1,24 @@
+{
+  "schema": "kati-scan-policy/1",
+  "max_file_bytes": 4194304,
+  "exclude": [
+    ".git/**",
+    "**/.git/**",
+    ".zig-cache/**",
+    "**/.zig-cache/**",
+    "zig-out/**",
+    "**/zig-out/**",
+    "target/**",
+    "**/target/**",
+    "__pycache__/**",
+    "**/__pycache__/**",
+    "**/*.pyc",
+    "vendor/**",
+    "platform/binary/**"
+  ],
+  "homoglyph_policy": "latin-only-sources",
+  "emoji_scan": true,
+  "image_metadata_scan": true,
+  "lsb_statistics": false,
+  "waivers": []
+}

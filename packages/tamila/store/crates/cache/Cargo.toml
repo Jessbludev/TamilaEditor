@@ -1,0 +1,13 @@
+[package]
+name = "tamila-cache"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Object store direccionado por contenido (BLAKE3) con escritura atómica, verificación al leer y GC"
+
+[dependencies]
+tamila-b3.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

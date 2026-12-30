@@ -1,0 +1,15 @@
+[package]
+name = "tamila-compressor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Creación de packs .tpk: chunking (fixed/CDC), zstd, dedupe, escritura en streaming y parches delta"
+
+[dependencies]
+tamila-b3.workspace = true
+tamila-format.workspace = true
+thiserror.workspace = true
+zstd = "0.13"
+
+[dev-dependencies]
+tempfile.workspace = true

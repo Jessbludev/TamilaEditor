@@ -1,0 +1,16 @@
+[package]
+name = "tamila-vcs-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Adapters en disco del VCS: object store con tiers (raw/LZ4/Zstd), refs atómicas, GC con gracia y fsck"
+
+[dependencies]
+tamila-vcs-core.workspace = true
+tamila-b3.workspace = true
+lz4_flex = "0.11"
+zstd = "0.13"
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

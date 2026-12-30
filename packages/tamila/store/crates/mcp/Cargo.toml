@@ -1,0 +1,15 @@
+[package]
+name = "tamila-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Model Context Protocol: servidor y cliente (tools, resources) sobre JSON-RPC, con conexión gobernada por las capacidades del manifiesto"
+
+[dependencies]
+tamila-rpc.workspace = true
+tamila-ws.workspace = true
+tamila-manifest.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

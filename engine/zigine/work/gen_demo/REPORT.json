@@ -1,0 +1,63 @@
+{
+  "seed": 42,
+  "texture_size": 256,
+  "terrain_res": 64,
+  "files": {
+    "albedo.png": "6389e77d374c153b",
+    "normal.png": "53ad2ce58a99e474",
+    "terrain.obj": "edb5bcd86e34478a",
+    "terrain.glb": "cebdca91fd0df40e"
+  },
+  "tests": [
+    {
+      "name": "albedo.png",
+      "result": 42719,
+      "note": "PNG texture"
+    },
+    {
+      "name": "normal.png",
+      "result": 75533,
+      "note": "PNG normal map"
+    },
+    {
+      "name": "determinism",
+      "result": "PASS",
+      "note": "same seed \u2192 same bytes"
+    },
+    {
+      "name": "alpha=255",
+      "result": "PASS",
+      "note": "albedo alpha channel"
+    },
+    {
+      "name": "normal_up",
+      "result": "PASS avg_z=254.0",
+      "note": "normals mostly upward"
+    },
+    {
+      "name": "terrain_counts",
+      "result": "4096v 23814i",
+      "note": "mesh topology"
+    },
+    {
+      "name": "terrain.obj",
+      "result": 693823,
+      "note": "Wavefront OBJ"
+    },
+    {
+      "name": "terrain.glb",
+      "result": 293084,
+      "note": "Binary glTF"
+    },
+    {
+      "name": "glb_magic",
+      "result": "PASS",
+      "note": "glTF magic header"
+    },
+    {
+      "name": "height_range",
+      "result": "PASS",
+      "note": "heightmap in [0,1]"
+    }
+  ]
+}

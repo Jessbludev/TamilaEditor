@@ -1,0 +1,15 @@
+[package]
+name = "tamila-b3"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "BLAKE3: hash de contenido, hash con clave y derivación de claves"
+
+[features]
+default = []
+serde = ["dep:serde"]
+
+[dependencies]
+blake3 = "1"
+thiserror.workspace = true
+serde = { workspace = true, optional = true }

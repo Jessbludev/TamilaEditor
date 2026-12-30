@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shaderforge.dev/schemas/shader_graph.schema.json",
+  "title": "ShaderForge Graph",
+  "type": "object",
+  "required": ["version", "nodes", "edges"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "name":    { "type": "string" },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "pos"],
+        "properties": {
+          "id":   { "type": "integer", "minimum": 0 },
+        "type": { "enum": ["Output","Float","Vec3","Color","Normal","ViewDir","LightDir","Time",
+                              "Texture","Add","Mul","Mix","Dot","Cross","Normalize","Sine",
+                              "Noise","FresnelSchlick","GGXDist","SmithGeo","BlinnPhongLambert"] },
+        "a":    { "type": "number" }, "b": { "type": "number" },
+        "value": { "type": "array", "items": {"type":"number"}, "minItems": 3, "maxItems": 3 },
+          "pos":  { "type": "array", "items": {"type":"number"}, "minItems": 2, "maxItems": 2 },
+          "name": { "type": "string" }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "slot"],
+        "properties": {
+          "from": { "type": "integer" },
+          "to":   { "type": "integer" },
+          "slot": { "type": "integer", "minimum": 0, "maximum": 2 }
+        }
+      }
+    },
+    "pbr": {
+      "type": "object",
+      "properties": {
+        "workflow":  { "enum": ["metallic-roughness", "specular-glossiness"] },
+        "metallic":  { "type": "number" },
+        "roughness": { "type": "number", "minimum": 0.02 },
+        "f0":        { "type": "number" },
+        "envIBL":    { "type": "boolean" }
+      }
+    }
+  }
+}

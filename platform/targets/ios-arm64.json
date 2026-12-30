@@ -1,0 +1,54 @@
+{
+  "schema": "kati-target/1",
+  "id": "ios-arm64",
+  "title": "iOS / iPadOS ARM64",
+  "triple": "aarch64-ios",
+  "os": "ios",
+  "arch": "aarch64",
+  "endianness": "little",
+  "family": "mobile",
+  "console": false,
+  "toolchain": {
+    "kind": "xcode",
+    "zig_target": "aarch64-ios",
+    "probe": [
+      "zig"
+    ],
+    "min_version": "0.17.1",
+    "sdk_env": "DEVELOPER_DIR",
+    "build": [
+      "zig",
+      "build",
+      "-Dtarget=aarch64-ios",
+      "-Doptimize=fast",
+      "--prefix",
+      "{out}"
+    ],
+    "cwd": "third_party/kati/zig",
+    "host_os": "macos"
+  },
+  "artifacts": [
+    {
+      "kind": "static-lib",
+      "name": "kati",
+      "path": "lib/libkati.a"
+    }
+  ],
+  "features": {
+    "compression": true,
+    "mux": true,
+    "schema": true,
+    "big_endian": false
+  },
+  "package": {
+    "archive": "tar.gz",
+    "strip": true,
+    "layout": "prefix"
+  },
+  "min_host_os": "iOS 14.0+",
+  "notes": "El enlace final requiere Xcode (ld64) en un host macOS: la libreria se puede cross-compilar, el paquete completo no.",
+  "store": {
+    "name": "App Store",
+    "submission": "Xcode 26 / SDK iOS 26"
+  }
+}

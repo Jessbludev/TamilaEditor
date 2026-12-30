@@ -1,0 +1,11 @@
+[package]
+name = "tamila-mqtt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MQTT 3.1.1 (QoS 0/1): codec, router con retained y broker/cliente sobre WebSocket"
+
+[dependencies]
+tamila-ws.workspace = true
+tokio.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,33 @@
+# Tamila: ruta y responsabilidades
+
+## Responsabilidad
+| Ruta | Dueño de | No hace |
+|---|---|---|
+| editor/ | ventana, bucle, eventos, paneles (Zig + ImGui) | estado ni formatos |
+| core/ | estado: bus, shading, audio | UI |
+| engine/zigine/ | render, assets, HMF; sin ventana dentro del editor | UI del editor |
+| packages/tamila/ | crypto, packaging, network, store, ffi (Rust) | UI |
+| tools/ | VCS, tool-api, adaptador Goose Language y utilidades | compilar el motor/editor |
+| platform/ | perfiles de target, ABI de construcción, puerta de calidad y publicación por plataforma | estado del juego, UI, wire del formato |
+| third_party/kati/ | serialización base | |
+| Goose | lenguaje para herramientas del editor, generación procedural y módulos seleccionados de BloodIce; adaptador CLI en `tools/goose-language` | reemplazar el core Zig o requerir un agente externo |
+
+## Orden
+kati, crypto, packaging, network, store, tools, ffi, zigine, core, editor
+
+## Módulos: estado (verify.sh en verde, Linux)
+| Módulo | Estado |
+|---|---|
+| Rust (paquetes, tools, goose-language, build-orchestrator, hmf) | compila y pasa tests; Goose no instalado, sin smoke test |
+| kati | secciones v2 (Zig) y pasos lib/cli; parche C/C++ pendiente |
+| zigine + HMF | compila; lector HMF en zigine; falta src/bench |
+| editor | viewport HMF, riel, ShaderForge, Tools (vistas informativas); sin editor de texto |
+| platform/ | tests, puerta de calidad y ABI desde C en verde; platform-release sin ejecutar |
+| core/audio | sin conectar a build.zig ni al editor |
+
+## Siguientes, en orden
+1. Outliner, Inspector y Timeline con datos del modelo cargado.
+2. Micro IDE: editor de texto para Goose, con LSP en un worker y diagnósticos.
+3. Orquestador de build conectado a la IU y a platform/targets.
+4. Viewport: PBR, morphs, skinning en GPU.
+5. ffi (libtamila.a) y audio.

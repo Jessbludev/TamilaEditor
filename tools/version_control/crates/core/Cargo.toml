@@ -1,0 +1,13 @@
+[package]
+name = "tamila-vcs-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "VCS de assets/objetos/estados: modelo (Chunk→Blob→Manifest→Commit→Ref), ports y operaciones puras sin IO propio"
+
+[dependencies]
+tamila-b3.workspace = true
+tamila-format.workspace = true
+tamila-proto.workspace = true
+tamila-compressor.workspace = true
+thiserror.workspace = true

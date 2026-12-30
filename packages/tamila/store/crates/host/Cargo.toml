@@ -1,0 +1,15 @@
+[package]
+name = "tamila-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Runtime de plugins WASM (wasmtime): ABI mínima, capacidades, fuel y límites de memoria"
+
+[dependencies]
+tamila-manifest.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+wasmtime = { version = "43.0.2", default-features = false, features = ["runtime", "cranelift", "wat", "std"] }
+
+[dev-dependencies]
+wat = "1"

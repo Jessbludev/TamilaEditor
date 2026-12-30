@@ -1,0 +1,11 @@
+[package]
+name = "tamila-tool-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Contrato de los tools del editor: trait Tool, Command/Event y ToolHost (enruta, no contiene lógica)"
+
+[dependencies]
+tamila-fs.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

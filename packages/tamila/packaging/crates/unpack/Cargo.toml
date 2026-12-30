@@ -1,0 +1,15 @@
+[package]
+name = "tamila-unpack"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lectura, verificación y extracción segura de packs .tpk"
+
+[dependencies]
+tamila-b3.workspace = true
+tamila-format.workspace = true
+tamila-compressor.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
