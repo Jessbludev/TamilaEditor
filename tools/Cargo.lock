@@ -399,6 +399,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tamila-ide"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tamila-goose",
+]
+
+[[package]]
 name = "tamila-proto"
 version = "0.1.0"
 dependencies = [

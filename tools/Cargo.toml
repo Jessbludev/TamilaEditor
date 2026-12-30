@@ -4,6 +4,7 @@ members = [
   "tool-api",
   "hmf",
   "goose-language",
+  "ide-bridge",
   "build-orchestrator",
   "version_control/crates/core", "version_control/crates/store", "version_control/crates/repo",
 ]

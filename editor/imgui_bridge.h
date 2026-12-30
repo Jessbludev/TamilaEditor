@@ -11,6 +11,7 @@
 // es builtin, pero el traductor de Zig no lo asume).
 #include <stdbool.h>
 #include "viewport_gl.h"
+#include "tamila_ide_bridge.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -62,6 +63,9 @@ void      tamila_ui_set_next_window_size(TamilaUi *ui, float w, float h);
 void      tamila_ui_set_next_window_pos(TamilaUi *ui, float x, float y);
 int       tamila_ui_get_frame_count(TamilaUi *ui);
 void      tamila_ui_rail(TamilaUi *ui);
+/// Editor de código con números de línea; `marks` son líneas (base 0) con problema.
+bool      tamila_ui_code(char *buffer, int size, const int *marks, int mark_count);
+void      tamila_ui_focus(const char *window);
 void      tamila_ui_capture(TamilaUi *ui, const char *path);
 
 #ifdef __cplusplus

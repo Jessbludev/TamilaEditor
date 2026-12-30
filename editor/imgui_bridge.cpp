@@ -12,6 +12,7 @@
 #endif
 
 #include <cstdio>
+#include <cmath>
 #include <vector>
 static const float kRail = 72.0f;
 #include "imgui_bridge.h"
@@ -157,13 +158,40 @@ void tamila_ui_pump_events(TamilaUi *ui) {
     glfwPollEvents();
 }
 
+bool tamila_ui_code(char *buffer, int size, const int *marks, int mark_count) {
+    int lines = 1;
+    for (const char *p = buffer; *p; p++) lines += *p == '\n';
+    ImGui::BeginChild("##code", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+    const float lh = ImGui::GetTextLineHeight(), pad = ImGui::GetStyle().FramePadding.y;
+    const float height = fmaxf((lines + 2) * lh + 2 * pad, ImGui::GetContentRegionAvail().y);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    const float gutter = 48.0f, top = ImGui::GetWindowPos().y, bottom = top + ImGui::GetWindowSize().y;
+    for (int n = 0; n < lines; n++) {
+        const float y = origin.y + pad + n * lh;
+        if (y + lh < top || y > bottom) continue;
+        bool bad = false;
+        for (int m = 0; m < mark_count; m++) bad |= marks[m] == n;
+        char num[16];
+        snprintf(num, sizeof num, "%4d", n + 1);
+        if (bad) draw->AddRectFilled(ImVec2(origin.x, y), ImVec2(origin.x + gutter - 4, y + lh), IM_COL32(150, 40, 50, 255));
+        draw->AddText(ImVec2(origin.x + 4, y), bad ? IM_COL32_WHITE : IM_COL32(110, 125, 150, 255), num);
+    }
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + gutter, origin.y));
+    const bool changed = ImGui::InputTextMultiline("##src", buffer, (size_t)size, ImVec2(-1, height), ImGuiInputTextFlags_AllowTabInput);
+    ImGui::EndChild();
+    return changed;
+}
+
+void tamila_ui_focus(const char *window) { ImGui::SetWindowFocus(window); }
+
 void tamila_ui_capture(TamilaUi *ui, const char *path) { ui->capture = path; }
 
 void tamila_ui_rail(TamilaUi *ui) {
     (void)ui;
     struct Item { const char *label, *window; };
-    static const Item items[] = {{"3D", "Viewport"}, {"Shade", "ShaderForge • Editor de materiales"}, {"Anim", "Timeline"}, {"Audio", "Audio"},
-                                 {"Tools", "Tools"}, {"Video", nullptr}, {"MCP", nullptr}, {"VCS", nullptr}, {"Config", nullptr}};
+    static const Item items[] = {{"3D", "Viewport"}, {"Shade", "ShaderForge · Editor de materiales"}, {"Anim", "Timeline"}, {"Audio", "Audio"},
+                                 {"Code", "Code"}, {"Tools", "Tools"}, {"Video", nullptr}, {"MCP", nullptr}, {"VCS", nullptr}, {"Config", nullptr}};
     static int active = 0;
     ImGuiViewport *vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->WorkPos);
@@ -171,8 +199,8 @@ void tamila_ui_rail(TamilaUi *ui) {
     ImGui::SetNextWindowViewport(vp->ID);
     ImGui::Begin("##rail", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
                                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    for (int i = 0; i < 9; i++) {
-        if (i == 6) ImGui::SetCursorPosY(vp->WorkSize.y - 3 * 46.0f - 8);
+    for (int i = 0; i < 10; i++) {
+        if (i == 7) ImGui::SetCursorPosY(vp->WorkSize.y - 3 * 46.0f - 8);
         const bool on = i == active;
         ImGui::BeginDisabled(!items[i].window);
         if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
@@ -228,6 +256,7 @@ void tamila_ui_build_dock_layout(TamilaUi *ui) {
         ImGui::DockBuilderDockWindow("ShaderForge · Editor de materiales", center);
         ImGui::DockBuilderDockWindow("Viewport", center);
         ImGui::DockBuilderDockWindow("UV", center);
+        ImGui::DockBuilderDockWindow("Code", center);
 
         // Panel derecho: inspectores
         ImGui::DockBuilderDockWindow("Inspector", right);
@@ -242,6 +271,7 @@ void tamila_ui_build_dock_layout(TamilaUi *ui) {
         ImGui::DockBuilderDockWindow("Console", bottom);
         ImGui::DockBuilderDockWindow("Profiler", bottom);
         ImGui::DockBuilderDockWindow("Tools", bottom);
+        ImGui::DockBuilderDockWindow("Problems", bottom);
 
         // Barra de estado (zona 5 del mockup HTML)
         ImGui::DockBuilderDockWindow("Statusbar", status);

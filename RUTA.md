@@ -31,3 +31,8 @@ kati, crypto, packaging, network, store, tools, ffi, zigine, core, editor
 3. Outliner, Inspector y Timeline con datos del modelo cargado.
 4. Viewport: PBR, morphs, skinning en GPU.
 5. ffi (libtamila.a) y audio.
+
+## Bloque Micro IDE: supervisor, ABI y pestañas (2026-12-30)
+Hecho: supervisor LSP multihilo, ABI C (tools/ide-bridge), pestañas Code y Problems; probado con Goose v2026.8.
+Uso: `zig build run -- archivo.goose`
+Pendiente: varios documentos, aviso al cerrar sin guardar, pestaña Build (build_start/cancel en la ABI), Outliner/Inspector/Timeline.

@@ -4,6 +4,7 @@
 //! toolchain oficial con argumentos separados (sin shell), captura diagnósticos
 //! y expone el proceso LSP para que el host pueda conectarle un cliente JSON-RPC.
 
+pub mod supervisor;
 pub mod worker;
 
 use std::ffi::OsString;
@@ -211,11 +212,11 @@ impl GooseLsp {
         }
     }
 }
-fn write_lsp_message(w:&mut impl Write,v:&Value)->Result<(),GooseError>{
+pub(crate) fn write_lsp_message(w:&mut impl Write,v:&Value)->Result<(),GooseError>{
     let body=serde_json::to_vec(v).map_err(|e|GooseError::Io(io::Error::other(e)))?;
     write!(w,"Content-Length: {}\r\n\r\n",body.len())?; w.write_all(&body)?; w.flush()?; Ok(())
 }
-fn read_lsp_message(r:&mut impl BufRead)->Result<Value,GooseError>{
+pub(crate) fn read_lsp_message(r:&mut impl BufRead)->Result<Value,GooseError>{
     let mut length=None;
     loop { let mut line=String::new(); if r.read_line(&mut line)?==0{return Err(GooseError::Io(io::Error::new(io::ErrorKind::UnexpectedEof,"LSP cerró stdout")))}
         if line=="\r\n"||line=="\n"{break} if let Some((k,v))=line.split_once(':'){if k.eq_ignore_ascii_case("content-length"){length=Some(v.trim().parse::<usize>().map_err(|e|GooseError::Io(io::Error::other(e)))?)}}

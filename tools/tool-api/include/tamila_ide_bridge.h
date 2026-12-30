@@ -1,5 +1,5 @@
 /* Tamila Micro IDE bridge — ABI v1 contract draft.
- * Runtime exports are not wired yet. All buffers are caller-owned.
+ * Implementado por tools/ide-bridge. All buffers are caller-owned.
  */
 #ifndef TAMILA_IDE_BRIDGE_H
 #define TAMILA_IDE_BRIDGE_H
@@ -38,15 +38,18 @@ typedef struct tamila_ide_event_v1 {
   uint64_t document_version;
   uint32_t payload_length;
 } tamila_ide_event_v1;
-/* Planned exports, implemented only after ABI review:
- * tamila_ide_create(config, out_handle)
- * tamila_ide_lsp_start(handle)
- * tamila_ide_document_open/change/close(handle, ...)
- * tamila_ide_poll_event(handle, out_event, payload, capacity, out_required)
- * tamila_ide_build_start(handle, request_json, len, out_build_id)
- * tamila_ide_build_cancel(handle, build_id)
- * tamila_ide_destroy(handle)
- */
+/* Un handle se usa desde un solo hilo. poll_event no bloquea:
+ * devuelve NOT_READY sin eventos y BUFFER_TOO_SMALL sin descartar el evento.
+ * destroy puede tardar hasta shutdown_timeout_ms * 2.
+ * Diagnósticos: líneas "línea\tcolumna\tseveridad\tmensaje", base 0.
+ * Build start/cancel: pendiente. */
+int tamila_ide_create(const tamila_ide_config_v1 *config, tamila_ide_handle **out);
+int tamila_ide_lsp_start(tamila_ide_handle *h);
+int tamila_ide_document_open(tamila_ide_handle *h, const char *abs_path, const uint8_t *text, size_t len, int64_t version);
+int tamila_ide_document_change(tamila_ide_handle *h, const char *abs_path, const uint8_t *text, size_t len, int64_t version);
+int tamila_ide_document_close(tamila_ide_handle *h, const char *abs_path);
+int tamila_ide_poll_event(tamila_ide_handle *h, tamila_ide_event_v1 *ev, uint8_t *payload, size_t capacity, size_t *required);
+void tamila_ide_destroy(tamila_ide_handle *h);
 #ifdef __cplusplus
 }
 #endif

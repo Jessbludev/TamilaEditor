@@ -41,6 +41,7 @@ pub fn build(b: *std.Build) void {
         .flags = &.{ "-std=c++17", "-DIMGUI_ENABLE_DOCKING" },
     });
     imgui.root_module.addIncludePath(b.path("vendor/stb"));
+    imgui.root_module.addIncludePath(b.path("tools/tool-api/include"));
     imgui.root_module.linkSystemLibrary("glfw", .{});
     imgui.root_module.linkSystemLibrary("GL", .{});
 
@@ -67,11 +68,20 @@ pub fn build(b: *std.Build) void {
 
     // Zig 0.17 ya no tiene @cImport: el puente C se traduce con "zig translate-c"
     // y se expone al código Zig como el módulo importable "c".
+    // ABI del Micro IDE: staticlib de Rust (tools/ide-bridge).
+    const cargo = b.option([]const u8, "cargo", "Ejecutable de cargo") orelse "cargo";
+    const ide_lib = b.addSystemCommand(&.{ cargo, "build", "--release", "-p", "tamila-ide", "--manifest-path", "tools/Cargo.toml", "--target-dir", "tools/target" });
+    ide_lib.setCwd(b.path("."));
+    exe.step.dependOn(&ide_lib.step);
+    exe.root_module.addObjectFile(b.path("tools/target/release/libtamila_ide.a"));
+    exe.root_module.linkSystemLibrary("gcc_s", .{});
+
     const translate_c = b.addTranslateC(.{
         .root_source_file = b.path("editor/imgui_bridge.h"),
         .target = target,
         .optimize = optimize,
     });
+    translate_c.addIncludePath(b.path("tools/tool-api/include"));
     exe.root_module.addAnonymousImport("c", .{
         .root_source_file = translate_c.getOutput(),
     });

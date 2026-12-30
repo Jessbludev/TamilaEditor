@@ -9,6 +9,7 @@ const c = @import("c");
 const panels = @import("panels.zig");
 const shaderforge = @import("shaderforge.zig");
 const viewport = @import("viewport.zig");
+const ide_host = @import("ide/host.zig");
 
 /// Bucle principal del editor.
 /// O(paneles visibles) por frame = O(1) con los 18 docks actuales.
@@ -28,7 +29,19 @@ pub fn main(init: std.process.Init) !void {
 
     var args = init.minimal.args.iterate();
     _ = args.next();
-    if (args.next()) |path| viewport.open(init.io, path);
+    const ide = try std.heap.c_allocator.create(ide_host.Ide);
+    ide.* = .{};
+    defer {
+        ide.deinit();
+        std.heap.c_allocator.destroy(ide);
+    }
+    var focus_code = false;
+    while (args.next()) |path| {
+        if (std.mem.endsWith(u8, path, ".goose")) {
+            ide.open(init.io, path);
+            focus_code = true;
+        } else viewport.open(init.io, path);
+    }
     const shot = init.environ_map.get("TAMILA_SHOT");
     var shot_z: [512]u8 = undefined;
 
@@ -37,6 +50,13 @@ pub fn main(init: std.process.Init) !void {
         _ = c.tamila_ui_frame_begin(ui);
         c.tamila_ui_build_dock_layout(ui);
         panels.drawFrame(ui, &shader_panel, init.io);
+        ide.poll();
+        ide.drawCode(ui, init.io);
+        ide.drawProblems(ui);
+        if (focus_code and frames == 5) {
+            c.tamila_ui_focus("Problems");
+            c.tamila_ui_focus("Code");
+        }
         if (shot) |s| if (frames + 1 == max_frames) {
             if (std.fmt.bufPrintSentinel(&shot_z, "{s}", .{s}, 0)) |z| c.tamila_ui_capture(ui, z.ptr) else |_| {}
         };

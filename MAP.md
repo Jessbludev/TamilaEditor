@@ -5,6 +5,8 @@ Mapa mínimo de propiedad y coste. Core/editor son Zig; render UI es ImGui/GLFW 
 | Archivo | Responsabilidad / dueño | Ruta y presupuesto | Invariante |
 |---|---|---|---|
 | `editor/main.zig` | Ciclo de vida UI y paneles; dueño: shell Zig | Frame a 60 fps; O(paneles visibles) | Sin logs ni telemetría. Un solo panel ShaderForge por ventana. |
+| `editor/ide/host.zig` | Documento, Code y Problems | Por frame O(líneas + problemas); ≤256 KiB | Sin E/S ni esperas en el frame, salvo Abrir/Guardar |
+| `tools/ide-bridge`, `goose-language/src/supervisor.rs` | ABI C y supervisor LSP | Hilos propios, colas acotadas | La UI solo encola y drena |
 | `editor/panels.zig` | Montaje de docks del editor; dueño: editor Zig | Por frame; ShaderForge O(Nv), Nv ≤ 64 | UI no genera shader ni consulta datos remotos. |
 | `editor/shaderforge.zig` | Estado de edición, controles, export y worker; dueño: módulo ShaderForge Zig | Draw O(Nv); operaciones de archivo sólo por acción | Graph es snapshot; UI sólo sondea worker con `tryLock`; no compila en frame. |
 | `editor/imgui_bridge.h/.cpp` | Widgets mínimos C ABI, ventana, tema y docks; dueño: shell C++ | Widgets O(1), eventos O(eventos pendientes) | Nada de lógica ShaderForge ni salida de logs. |

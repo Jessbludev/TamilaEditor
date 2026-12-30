@@ -1,0 +1,12 @@
+[package]
+name = "tamila-ide"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+tamila-goose = { path = "../goose-language" }
+serde_json.workspace = true
