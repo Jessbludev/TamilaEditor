@@ -36,3 +36,6 @@ kati, crypto, packaging, network, store, tools, ffi, zigine, core, editor
 Hecho: supervisor LSP multihilo, ABI C (tools/ide-bridge), pestañas Code y Problems; probado con Goose v2026.8.
 Uso: `zig build run -- archivo.goose`
 Pendiente: varios documentos, aviso al cerrar sin guardar, pestaña Build (build_start/cancel en la ABI), Outliner/Inspector/Timeline.
+
+Hecho después: aviso de cambios sin guardar, pestaña Build (`goose build` -> `build/`), Outliner, Inspector, Transform y Timeline con datos del modelo.
+Pendiente: varios documentos, cancelar también el compilador C hijo, renombrar la barra de estado (datos fijos), edición de transformaciones.

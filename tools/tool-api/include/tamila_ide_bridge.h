@@ -42,13 +42,15 @@ typedef struct tamila_ide_event_v1 {
  * devuelve NOT_READY sin eventos y BUFFER_TOO_SMALL sin descartar el evento.
  * destroy puede tardar hasta shutdown_timeout_ms * 2.
  * Diagnósticos: líneas "línea\tcolumna\tseveridad\tmensaje", base 0.
- * Build start/cancel: pendiente. */
+ * BUILD_STATE: code 1 en curso, 2 correcto, 3 falló, 4 cancelado. */
 int tamila_ide_create(const tamila_ide_config_v1 *config, tamila_ide_handle **out);
 int tamila_ide_lsp_start(tamila_ide_handle *h);
 int tamila_ide_document_open(tamila_ide_handle *h, const char *abs_path, const uint8_t *text, size_t len, int64_t version);
 int tamila_ide_document_change(tamila_ide_handle *h, const char *abs_path, const uint8_t *text, size_t len, int64_t version);
 int tamila_ide_document_close(tamila_ide_handle *h, const char *abs_path);
 int tamila_ide_poll_event(tamila_ide_handle *h, tamila_ide_event_v1 *ev, uint8_t *payload, size_t capacity, size_t *required);
+int tamila_ide_build_start(tamila_ide_handle *h, const char *abs_path);
+int tamila_ide_build_cancel(tamila_ide_handle *h);
 void tamila_ide_destroy(tamila_ide_handle *h);
 #ifdef __cplusplus
 }

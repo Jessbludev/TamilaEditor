@@ -68,14 +68,8 @@ fn drawToolbar(ui: ?*c.TamilaUi) void {
 /// O(nodos visibles) cuando se conecte la escena real; hoy O(1) con 4 nodos fijos.
 fn drawOutliner(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Outliner", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
-    if (!open) return;
-    text(ui, "Escena");
-    c.tamila_ui_separator(ui);
-    text(ui, "  humanoid");
-    text(ui, "    Skeleton");
-    text(ui, "    SkinnedMesh");
-    text(ui, "    Materials");
+    defer end(ui);
+    if (open) viewport.drawOutliner(ui);
 }
 
 /// Navegador de assets.
@@ -119,25 +113,16 @@ fn drawShader(ui: ?*c.TamilaUi, panel: *shaderforge.Panel, io: std.Io) void {
 /// O(propiedades del objeto) cuando se conecte el schema; hoy O(1).
 fn drawInspector(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Inspector", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
-    if (!open) return;
-    text(ui, "Inspector");
-    c.tamila_ui_separator(ui);
-    text(ui, "  Nombre      humanoide");
-    text(ui, "  Visible     si");
+    defer end(ui);
+    if (open) viewport.drawInspector(ui);
 }
 
 /// Transform del objeto seleccionado.
 /// O(1): 9 componentes fijos.
 fn drawTransform(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Transform", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
-    if (!open) return;
-    text(ui, "Transform");
-    c.tamila_ui_separator(ui);
-    text(ui, "  Posición   0.00  0.00  0.00");
-    text(ui, "  Rotación   0.00  0.00  0.00");
-    text(ui, "  Escala     1.00  1.00  1.00");
+    defer end(ui);
+    if (open) viewport.drawTransform(ui);
 }
 
 /// Material PBR.
@@ -169,13 +154,8 @@ fn drawRig(ui: ?*c.TamilaUi) void {
 /// O(clips visibles) al conectar el core; hoy O(1) con 3 clips fijos.
 fn drawTimeline(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Timeline", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
-    if (!open) return;
-    text(ui, "Timeline  |  30 fps  |  clip: idle");
-    c.tamila_ui_separator(ui);
-    text(ui, "  ruler  0     10     20     30");
-    text(ui, "  idle   [====keyframes====]");
-    text(ui, "  walk   [====keys====]");
+    defer end(ui);
+    if (open) viewport.drawTimeline(ui);
 }
 
 /// Editor de curvas.

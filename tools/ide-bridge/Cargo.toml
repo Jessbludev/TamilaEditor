@@ -10,3 +10,4 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 tamila-goose = { path = "../goose-language" }
 serde_json.workspace = true
+tamila-build = { path = "../build-orchestrator" }

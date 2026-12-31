@@ -23,6 +23,7 @@ var playing: c_int = 1;
 var name_buf: [128]u8 = undefined;
 var name: []const u8 = "sin modelo";
 var tris: usize = 0;
+var selected: usize = 0;
 
 /// Lanza la carga sin bloquear la UI. Un modelo por sesión.
 pub fn open(io: std.Io, path: []const u8) void {
@@ -186,10 +187,77 @@ pub fn draw(ui: ?*c.TamilaUi) void {
     var buf: [256]u8 = undefined;
     const info = std.fmt.bufPrintSentinel(&buf, "{s} | {d} mallas | {d} tris | {d} huesos | {d} anim", .{ name, mesh_count, tris, asset.bones.len, asset.animations.len }, 0) catch return;
     c.tamila_ui_text(ui, info.ptr);
-    if (playing != 0 and asset.animations.len > 0) {
-        const d = asset.animations[0].duration;
-        time = if (d > 0) @mod(time + 1.0 / 60.0, d) else 0;
+    c.tamila_vp_draw(&center, radius, &yaw, &pitch, &zoom);
+}
+
+fn line(ui: ?*c.TamilaUi, comptime fmt: []const u8, args: anytype) void {
+    var buf: [256]u8 = undefined;
+    const t = std.fmt.bufPrintSentinel(&buf, fmt, args, 0) catch return;
+    c.tamila_ui_text(ui, t.ptr);
+}
+
+fn ready(ui: ?*c.TamilaUi) bool {
+    if (state.load(.acquire) == 3) return true;
+    c.tamila_ui_text(ui, "Sin modelo cargado");
+    return false;
+}
+
+/// Jerarquía de huesos (el padre siempre precede al hijo). O(huesos).
+pub fn drawOutliner(ui: ?*c.TamilaUi) void {
+    if (!ready(ui)) return;
+    line(ui, "{s}", .{name});
+    c.tamila_ui_separator(ui);
+    var depth: [256]u8 = @splat(0);
+    for (asset.bones[0..@min(asset.bones.len, 256)], 0..) |bone, i| {
+        if (bone.parent >= 0 and bone.parent < i) depth[i] = depth[@intCast(bone.parent)] +| 1;
+        var buf: [256]u8 = undefined;
+        const pad = "                        "[0..@min(depth[i], 24)];
+        const label = std.fmt.bufPrintSentinel(&buf, "{s}{s}##{d}", .{ pad, bone.name, i }, 0) catch continue;
+        if (c.tamila_ui_selectable(ui, label.ptr, selected == i)) selected = i;
+    }
+}
+
+pub fn drawInspector(ui: ?*c.TamilaUi) void {
+    if (!ready(ui)) return;
+    line(ui, "Mallas      {d}", .{mesh_count});
+    line(ui, "Triangulos  {d}", .{tris});
+    line(ui, "Materiales  {d}", .{asset.materials.len});
+    line(ui, "Texturas    {d}", .{asset.textures.len});
+    if (selected >= asset.bones.len) return;
+    c.tamila_ui_separator(ui);
+    line(ui, "Hueso {d}: {s}", .{ selected, asset.bones[selected].name });
+    line(ui, "Padre  {d}", .{asset.bones[selected].parent});
+}
+
+/// Pose actual del hueso seleccionado (local).
+pub fn drawTransform(ui: ?*c.TamilaUi) void {
+    if (!ready(ui) or selected >= pose.len) return;
+    const b = pose[selected];
+    line(ui, "{s}", .{b.name});
+    line(ui, "Posicion  {d:.3} {d:.3} {d:.3}", .{ b.translation[0], b.translation[1], b.translation[2] });
+    line(ui, "Rotacion  {d:.3} {d:.3} {d:.3} {d:.3}", .{ b.rotation[0], b.rotation[1], b.rotation[2], b.rotation[3] });
+    line(ui, "Escala    {d:.3} {d:.3} {d:.3}", .{ b.scale[0], b.scale[1], b.scale[2] });
+}
+
+pub fn drawTimeline(ui: ?*c.TamilaUi) void {
+    if (!ready(ui)) return;
+    if (asset.animations.len == 0) {
+        c.tamila_ui_text(ui, "Este modelo no trae animaciones");
+        return;
+    }
+    const anim = asset.animations[0];
+    line(ui, "Clip: {s}  |  {d:.2} s  |  {d} pistas", .{ if (anim.name.len > 0) anim.name else "(sin nombre)", anim.duration, anim.tracks.len });
+    _ = c.tamila_ui_checkbox(ui, "Reproducir", &playing);
+    if (c.tamila_ui_slider_float(ui, "Tiempo (s)", &time, 0, anim.duration)) {
+        playing = 0;
         pose_and_skin();
     }
-    c.tamila_vp_draw(&center, radius, &yaw, &pitch, &zoom);
+}
+
+/// Avanza la animación una vez por frame, aunque el Viewport esté oculto.
+pub fn tick() void {
+    if (state.load(.acquire) != 3 or playing == 0 or asset.animations.len == 0) return;
+    const d = asset.animations[0].duration;
+    time = if (d > 0) @mod(time + 1.0 / 60.0, d) else 0;
+    pose_and_skin();
 }

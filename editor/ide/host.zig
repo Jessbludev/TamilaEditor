@@ -24,6 +24,10 @@ pub const Ide = struct {
     state: [:0]const u8 = "LSP detenido",
     status: [:0]const u8 = "Sin documento",
     payload: [64 * 1024]u8 = undefined,
+    build_state: [:0]const u8 = "Sin compilar",
+    building: bool = false,
+    log: [16 * 1024:0]u8 = @splat(0),
+    log_len: usize = 0,
 
     pub fn deinit(self: *Ide) void {
         if (self.handle) |h| c.tamila_ide_destroy(h);
@@ -98,7 +102,7 @@ pub const Ide = struct {
         if (self.handle) |h| _ = c.tamila_ide_document_open(h, &self.path, &self.buffer, data.len, self.version);
     }
 
-    fn save(self: *Ide, io: std.Io) void {
+    pub fn save(self: *Ide, io: std.Io) void {
         if (!self.open_doc) return;
         const path = std.mem.sliceTo(&self.path, 0);
         var tmp: [4200]u8 = undefined;
@@ -133,11 +137,58 @@ pub const Ide = struct {
                     6 => "LSP falló",
                     else => "LSP detenido",
                 };
+            } else if (event.kind == c.TAMILA_IDE_EVENT_BUILD_STATE) {
+                self.building = event.code == 1;
+                self.build_state = switch (event.code) {
+                    1 => "Compilando...",
+                    2 => "Compilación correcta",
+                    4 => "Cancelada",
+                    else => "Compilación fallida",
+                };
+                self.append(self.payload[0..needed]);
+            } else if (event.kind == c.TAMILA_IDE_EVENT_BUILD_OUTPUT) {
+                self.append(self.payload[0..needed]);
             } else if (event.kind == c.TAMILA_IDE_EVENT_DIAGNOSTICS) {
                 self.parse(self.payload[0..needed]);
                 self.checked_version = self.version;
             }
         }
+    }
+
+    fn append(self: *Ide, text: []const u8) void {
+        if (text.len == 0) return;
+        var n = @min(text.len, self.log.len - self.log_len - 1);
+        while (n > 0 and !std.unicode.utf8ValidateSlice(text[0..n])) n -= 1;
+        @memcpy(self.log[self.log_len..][0..n], text[0..n]);
+        self.log_len += n;
+        self.log[self.log_len] = '\n';
+        self.log_len += 1;
+        self.log[self.log_len] = 0;
+    }
+
+    pub fn build(self: *Ide, io: std.Io) void {
+        if (!self.open_doc or self.building) return;
+        if (self.dirty) self.save(io);
+        if (self.dirty) return;
+        const h = self.handle orelse return;
+        self.log_len = 0;
+        self.log[0] = 0;
+        if (c.tamila_ide_build_start(h, &self.path) == c.TAMILA_IDE_OK) self.building = true;
+    }
+
+    pub fn drawBuild(self: *Ide, ui: ?*c.TamilaUi, io: std.Io) void {
+        const visible = c.tamila_ui_begin(ui, "Build", 0);
+        defer c.tamila_ui_end(ui);
+        if (!visible) return;
+        if (c.tamila_ui_button(ui, "Guardar y compilar")) self.build(io);
+        c.tamila_ui_same_line(ui);
+        if (c.tamila_ui_button(ui, "Cancelar")) {
+            if (self.handle) |h| _ = c.tamila_ide_build_cancel(h);
+        }
+        c.tamila_ui_same_line(ui);
+        c.tamila_ui_text(ui, self.build_state.ptr);
+        c.tamila_ui_separator(ui);
+        c.tamila_ui_text(ui, &self.log);
     }
 
     fn parse(self: *Ide, payload: []const u8) void {

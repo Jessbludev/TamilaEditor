@@ -66,6 +66,9 @@ void      tamila_ui_rail(TamilaUi *ui);
 /// Editor de código con números de línea; `marks` son líneas (base 0) con problema.
 bool      tamila_ui_code(char *buffer, int size, const int *marks, int mark_count);
 void      tamila_ui_focus(const char *window);
+void      tamila_ui_cancel_close(TamilaUi *ui);
+/// Diálogo modal: 0 abierto, 1 guardar, 2 descartar, 3 cancelar.
+int       tamila_ui_unsaved_dialog(void);
 void      tamila_ui_capture(TamilaUi *ui, const char *path);
 
 #ifdef __cplusplus

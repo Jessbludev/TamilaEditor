@@ -183,6 +183,25 @@ bool tamila_ui_code(char *buffer, int size, const int *marks, int mark_count) {
     return changed;
 }
 
+void tamila_ui_cancel_close(TamilaUi *ui) { glfwSetWindowShouldClose(ui->window, GLFW_FALSE); }
+
+int tamila_ui_unsaved_dialog(void) {
+    int choice = 0;
+    ImGui::OpenPopup("Cambios sin guardar");
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("Cambios sin guardar", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("El documento tiene cambios sin guardar.");
+        if (ImGui::Button("Guardar y salir")) choice = 1;
+        ImGui::SameLine();
+        if (ImGui::Button("Salir sin guardar")) choice = 2;
+        ImGui::SameLine();
+        if (ImGui::Button("Cancelar") || ImGui::IsKeyPressed(ImGuiKey_Escape)) choice = 3;
+        if (choice) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    return choice;
+}
+
 void tamila_ui_focus(const char *window) { ImGui::SetWindowFocus(window); }
 
 void tamila_ui_capture(TamilaUi *ui, const char *path) { ui->capture = path; }
@@ -272,6 +291,7 @@ void tamila_ui_build_dock_layout(TamilaUi *ui) {
         ImGui::DockBuilderDockWindow("Profiler", bottom);
         ImGui::DockBuilderDockWindow("Tools", bottom);
         ImGui::DockBuilderDockWindow("Problems", bottom);
+        ImGui::DockBuilderDockWindow("Build", bottom);
 
         // Barra de estado (zona 5 del mockup HTML)
         ImGui::DockBuilderDockWindow("Statusbar", status);

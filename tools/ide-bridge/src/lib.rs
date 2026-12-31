@@ -1,7 +1,11 @@
 //! ABI C v1 del Micro IDE (ver tool-api/include/tamila_ide_bridge.h).
 //! Un handle se usa desde un solo hilo (el de la interfaz).
 use std::ffi::{CStr, c_char};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use tamila_build::{BuildError, BuildEvent, BuildGraph, BuildStep, Target, execute_cancellable};
 use tamila_goose::GooseCompiler;
 use tamila_goose::supervisor::{Supervisor, file_uri};
 use tamila_goose::worker::{LspCommand, LspConfig, LspEvent};
@@ -40,6 +44,104 @@ pub struct Handle {
     config: LspConfig,
     lsp: Option<Supervisor>,
     pending: Option<(u32, u32, u64, String)>,
+    build: Option<Build>,
+}
+
+struct Build {
+    cancel: Arc<AtomicBool>,
+    events: Receiver<(u32, u32, u64, String)>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        if let Some(b) = self.build.take() {
+            b.cancel.store(true, Ordering::Release);
+            drop(b.events);
+            let _ = b.thread.join();
+        }
+    }
+}
+
+const BUILD_RUNNING: u32 = 1;
+const BUILD_OK: u32 = 2;
+const BUILD_FAILED: u32 = 3;
+const BUILD_CANCELLED: u32 = 4;
+
+/// El payload nunca supera el buffer del host.
+fn clip(mut text: String) -> String {
+    let mut max = 60_000.min(text.len());
+    while !text.is_char_boundary(max) {
+        max -= 1;
+    }
+    text.truncate(max);
+    text
+}
+
+/// `goose build` del archivo guardado, en `<carpeta>/build/`.
+fn run_build(goose: PathBuf, source: PathBuf, cancel: Arc<AtomicBool>, tx: SyncSender<(u32, u32, u64, String)>) {
+    let state = |code, text: String| {
+        let _ = tx.send((3, code, 0, clip(text)));
+    };
+    let (Some(dir), Some(stem)) = (source.parent(), source.file_stem()) else {
+        return state(BUILD_FAILED, "ruta no válida".into());
+    };
+    if let Err(e) = std::fs::create_dir_all(dir.join("build")) {
+        return state(BUILD_FAILED, e.to_string());
+    }
+    let output = Path::new("build").join(stem);
+    let mut graph = BuildGraph::default();
+    let step = BuildStep {
+        id: "goose-build".into(),
+        program: goose,
+        args: vec!["build".into(), source.to_string_lossy().into_owned(), "--offline".into(), "-o".into(), output.to_string_lossy().into_owned()],
+        cwd: dir.to_owned(),
+        dependencies: vec![],
+        targets: [Target::Desktop].into_iter().collect(),
+        outputs: vec![output.clone()],
+    };
+    if let Err(e) = graph.add(step) {
+        return state(BUILD_FAILED, e.to_string());
+    }
+    state(BUILD_RUNNING, String::new());
+    let result = execute_cancellable(&graph, Target::Desktop, cancel, |event| {
+        if let BuildEvent::StepOutput { text, .. } = event {
+            let _ = tx.send((4, 0, 0, clip(text)));
+        }
+    });
+    match result {
+        Ok(_) => state(BUILD_OK, dir.join(output).display().to_string()),
+        Err(BuildError::Cancelled { .. }) => state(BUILD_CANCELLED, String::new()),
+        Err(BuildError::Failed { status, .. }) => state(BUILD_FAILED, format!("código {}", status.unwrap_or(-1))),
+        Err(e) => state(BUILD_FAILED, e.to_string()),
+    }
+}
+
+/// # Safety
+/// `handle` válido; `path` absoluto terminado en NUL.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tamila_ide_build_start(handle: *mut Handle, path: *const c_char) -> i32 {
+    let Some(h) = (unsafe { handle.as_mut() }) else { return INVALID };
+    let Some(path) = (unsafe { text(path) }) else { return INVALID };
+    if h.build.as_ref().is_some_and(|b| !b.thread.is_finished()) {
+        return QUEUE_FULL;
+    }
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (tx, events) = sync_channel(64);
+    let (goose, source, flag) = (h.config.executable.clone(), PathBuf::from(path), cancel.clone());
+    let thread = std::thread::spawn(move || run_build(goose, source, flag, tx));
+    h.build = Some(Build { cancel, events, thread });
+    OK
+}
+
+/// # Safety
+/// `handle` válido.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tamila_ide_build_cancel(handle: *mut Handle) -> i32 {
+    let Some(h) = (unsafe { handle.as_mut() }) else { return INVALID };
+    let Some(build) = &h.build else { return NOT_READY };
+    build.cancel.store(true, Ordering::Release);
+    OK
 }
 
 unsafe fn text<'a>(ptr: *const c_char) -> Option<&'a str> {
@@ -76,7 +178,7 @@ pub unsafe extern "C" fn tamila_ide_create(config: *const Config, out: *mut *mut
     if c.shutdown_timeout_ms > 0 {
         lsp.shutdown_timeout_ms = u64::from(c.shutdown_timeout_ms);
     }
-    let handle = Box::new(Handle { config: lsp, lsp: None, pending: None });
+    let handle = Box::new(Handle { config: lsp, lsp: None, pending: None, build: None });
     unsafe { *out = Box::into_raw(handle) };
     OK
 }
@@ -165,6 +267,9 @@ pub unsafe extern "C" fn tamila_ide_poll_event(handle: *mut Handle, event: *mut 
     let (Some(h), Some(out), Some(required)) = (unsafe { handle.as_mut() }, unsafe { event.as_mut() }, unsafe { required.as_mut() }) else {
         return INVALID;
     };
+    if h.pending.is_none() {
+        h.pending = h.build.as_ref().and_then(|b| b.events.try_recv().ok());
+    }
     if h.pending.is_none() {
         let Some(next) = h.lsp.as_ref().and_then(Supervisor::try_event) else { return NOT_READY };
         h.pending = Some(match next {

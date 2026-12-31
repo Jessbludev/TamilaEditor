@@ -46,13 +46,32 @@ pub fn main(init: std.process.Init) !void {
     var shot_z: [512]u8 = undefined;
 
     var frames: u64 = 0;
-    while (!c.tamila_ui_should_close(ui)) {
+    var asking = false;
+    var quit = false;
+    while (!quit) {
+        if (c.tamila_ui_should_close(ui)) {
+            if (!ide.dirty) break;
+            c.tamila_ui_cancel_close(ui);
+            asking = true;
+        }
         _ = c.tamila_ui_frame_begin(ui);
         c.tamila_ui_build_dock_layout(ui);
         panels.drawFrame(ui, &shader_panel, init.io);
         ide.poll();
+        viewport.tick();
         ide.drawCode(ui, init.io);
         ide.drawProblems(ui);
+        ide.drawBuild(ui, init.io);
+        if (asking) switch (c.tamila_ui_unsaved_dialog()) {
+            1 => {
+                ide.save(init.io);
+                quit = !ide.dirty;
+                asking = false;
+            },
+            2 => quit = true,
+            3 => asking = false,
+            else => {},
+        };
         if (focus_code and frames == 5) {
             c.tamila_ui_focus("Problems");
             c.tamila_ui_focus("Code");
