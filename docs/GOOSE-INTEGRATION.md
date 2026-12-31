@@ -98,27 +98,9 @@ se ejecuta fuera del dibujo por frame.
 
 ## 6. Estado de implementación
 
-Ya presente en la base recibida:
+Conectado: supervisor LSP, ABI C, diagnósticos en el editor y compilación desde la pestaña Build.
 
-- Bus de eventos Zig y contratos ABI declarados.
-- Guardián de planitud para payloads ABI.
-- Shell ImGui/GLFW y paneles dockeables.
-- Selector inicial `Tools` con vistas informativas de Goose, Procedural y Build.
-
-Pendiente de implementar y verificar:
-
-- Conectar `tamila-goose` al ciclo de vida del editor mediante worker y C ABI.
-- Conectar `tamila-build` a la UI y definir perfiles reales por target/toolchain.
-- Descubrimiento y validación de paquetes Goose.
-- Cliente JSON-RPC/LSP básico en `tools/goose-language`: framing `Content-Length`, initialize, didOpen/didChange/didClose y shutdown.
-- Worker y enrutamiento de `textDocument/publishDiagnostics` hacia el estado/UI del editor.
-- Registro de versión del compilador y runtime hash por artefacto.
-- Enlace real de las funciones ABI al bus.
-- Diagnósticos de compilación y navegación de código Goose.
-- Herramientas procedurales funcionales conectadas al motor.
-- Pruebas por target y empaquetado multiplataforma.
-
-El selector visual no implica que las funciones anteriores ya estén implementadas.
+Pendiente: paquetes Goose, registro de versión y runtime hash por artefacto, navegación de código, herramientas procedurales y pruebas por target.
 
 ## 7. Build Orchestrator
 

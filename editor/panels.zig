@@ -17,6 +17,7 @@
 
 const std = @import("std");
 // Módulo generado por "zig translate-c" sobre editor/imgui_bridge.h (ver build.zig).
+const builtin = @import("builtin");
 const c = @import("c");
 const viewport = @import("viewport.zig");
 const shaderforge = @import("shaderforge.zig");
@@ -35,15 +36,17 @@ fn text(ui: ?*c.TamilaUi, s: [*:0]const u8) void {
 
 /// Barra superior: marca, documento activo y objetivo de plataforma.
 /// O(1): 3 etiquetas fijas.
+const platform = @tagName(builtin.os.tag) ++ " " ++ @tagName(builtin.cpu.arch);
+
 fn drawMenubar(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Menubar", c.TAMILA_UI_FLAG_NO_TITLE_BAR | c.TAMILA_UI_FLAG_NO_SCROLLBAR | c.TAMILA_UI_FLAG_NO_MOVE);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
+    defer end(ui);
     if (!open) return;
-    text(ui, "TAMILAEDITOR LAB");
+    text(ui, "TAMILA");
     c.tamila_ui_same_line(ui);
-    text(ui, "  |  humanoide.pbr");
-    c.tamila_ui_same_line(ui);
-    text(ui, "  |  objetivo: Linux 64-bit (experimental)");
+    var buf: [200]u8 = undefined;
+    const line = std.fmt.bufPrintSentinel(&buf, "  |  {s}  |  {s}", .{ viewport.modelName(), platform }, 0) catch return;
+    text(ui, line.ptr);
 }
 
 /// Herramientas: selección, gizmos y snapping.
@@ -129,25 +132,18 @@ fn drawTransform(ui: ?*c.TamilaUi) void {
 /// O(1): 4 parámetros fijos.
 fn drawMaterial(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Material", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
+    defer end(ui);
     if (!open) return;
-    text(ui, "Material");
-    c.tamila_ui_separator(ui);
-    text(ui, "  Base color   #808080");
-    text(ui, "  Metallic     0.00");
-    text(ui, "  Roughness    0.50");
+    viewport.drawMaterial(ui);
 }
 
 /// Datos del esqueleto.
 /// O(huesos) al conectar el clip; hoy O(1).
 fn drawRig(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Rig", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
+    defer end(ui);
     if (!open) return;
-    text(ui, "Rig");
-    c.tamila_ui_separator(ui);
-    text(ui, "  Huesos     64");
-    text(ui, "  Clips      idle, walk, run");
+    viewport.drawRig(ui);
 }
 
 /// Timeline de animación.
@@ -162,23 +158,19 @@ fn drawTimeline(ui: ?*c.TamilaUi) void {
 /// O(curvas visibles) al conectar el core; hoy O(1).
 fn drawCurves(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Curves", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
+    defer end(ui);
     if (!open) return;
-    text(ui, "Curves");
-    c.tamila_ui_separator(ui);
-    text(ui, "  [canvas de curvas]");
+    text(ui, "Editor de curvas: todavía no implementado.");
 }
 
 /// Mezclador de audio.
 /// O(buses) al conectar el mixer; hoy O(1).
 fn drawAudio(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Audio", 0);
-    defer end(ui); // ImGui exige Begin/End balanceados aunque Begin devuelva false
+    defer end(ui);
     if (!open) return;
-    text(ui, "Audio");
-    c.tamila_ui_separator(ui);
-    text(ui, "  Master   -3.0 dB");
-    text(ui, "  SFX      -6.0 dB");
+    text(ui, "Mezclador sin conectar.");
+    text(ui, "El motor de audio está en core/audio.");
 }
 
 /// Consola del editor.
@@ -228,26 +220,17 @@ fn drawTools(ui: ?*c.TamilaUi) void {
 
     switch (selected_tool) {
         .goose => {
-            text(ui, "Goose Language  |  aardappel/goose");
-            text(ui, "Compiler: aardappel/goose  |  Adapter: tamila-goose (Rust)");
-            text(ui, "Commands: check / build / emit C / version / lsp");
-            text(ui, "Language Server: JSON-RPC transport + document lifecycle implemented");
-            text(ui, "Pending: worker thread, diagnostics routing and editor C ABI");
-            text(ui, "Packages: editor tools + BloodIce procedural/game modules");
-            text(ui, "ABI: versioned C boundary; runtime hash must match");
+            text(ui, "Goose Language (aardappel/goose)");
+            text(ui, "Editor en la pestaña Code, diagnósticos en Problems.");
+            text(ui, "Compilación en la pestaña Build.");
         },
         .procedural => {
-            text(ui, "Procedural Tools");
-            text(ui, "Worlds  |  Biomes  |  Terrain  |  Geometry  |  Spatial algorithms");
-            text(ui, "Generation profiles, deterministic seeds and validation: adapters pending");
-            text(ui, "Execution: Goose modules through versioned C ABI contracts");
+            text(ui, "Herramientas procedurales: todavía no implementadas.");
         },
         .build => {
             text(ui, "Build & Packaging");
-            text(ui, "Targets: Desktop  |  Web  |  Android");
-            text(ui, "BuildGraph: stable DAG, dependency/cycle/target validation");
-            text(ui, "Execution: argv without shell + output artifact validation");
-            text(ui, "Pending: platform toolchain profiles and UI/C ABI connection");
+            text(ui, "La pestaña Build compila el archivo .goose abierto para este equipo.");
+            text(ui, "Perfiles por plataforma: platform/targets.");
         },
     }
 }
@@ -258,14 +241,9 @@ fn drawStatusbar(ui: ?*c.TamilaUi) void {
     const open = begin(ui, "Statusbar", c.TAMILA_UI_FLAG_NO_TITLE_BAR | c.TAMILA_UI_FLAG_NO_SCROLLBAR | c.TAMILA_UI_FLAG_NO_MOVE);
     defer end(ui);
     if (!open) return;
-    text(ui, "humanoide.pbr");
-    c.tamila_ui_same_line(ui);
-    text(ui, "  |  Linux 64-bit (experimental)");
-    c.tamila_ui_same_line(ui);
-    text(ui, "  |  presupuesto 16.67 ms @ 60 fps");
-    c.tamila_ui_same_line(ui);
-    c.tamila_ui_same_line(ui);
-    text(ui, "  |  Logs/telemetría: desactivados");
+    var buf: [256]u8 = undefined;
+    const line = std.fmt.bufPrintSentinel(&buf, "{s}  |  {s}  |  presupuesto de diseño 16.67 ms @ 60 fps  |  sin telemetría", .{ viewport.modelName(), platform }, 0) catch return;
+    text(ui, line.ptr);
 }
 
 /// Dibuja el frame completo.

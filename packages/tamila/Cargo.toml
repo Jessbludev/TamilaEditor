@@ -2,7 +2,7 @@
 name = "tamila-ffi"
 version = "0.1.0"
 edition = "2024"
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 description = "C ABI estable de los paquetes nativos de Tamila Editor (consumida desde Zig)"
 build = "build.rs"
 
@@ -25,7 +25,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 
 [workspace.dependencies]
 thiserror = "2"

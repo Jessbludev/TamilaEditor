@@ -261,3 +261,22 @@ pub fn tick() void {
     time = if (d > 0) @mod(time + 1.0 / 60.0, d) else 0;
     pose_and_skin();
 }
+
+pub fn modelName() []const u8 {
+    return name;
+}
+
+pub fn drawMaterial(ui: ?*c.TamilaUi) void {
+    if (!ready(ui)) return;
+    for (asset.materials, 0..) |m, i| {
+        const k = m.base_color;
+        line(ui, "{d}: color base {d:.2} {d:.2} {d:.2} {d:.2}", .{ i, k[0], k[1], k[2], k[3] });
+    }
+}
+
+pub fn drawRig(ui: ?*c.TamilaUi) void {
+    if (!ready(ui)) return;
+    line(ui, "Huesos  {d}", .{asset.bones.len});
+    line(ui, "Clips   {d}", .{asset.animations.len});
+    for (asset.animations) |a| line(ui, "  {s}  {d:.2} s", .{ if (a.name.len > 0) a.name else "(sin nombre)", a.duration });
+}

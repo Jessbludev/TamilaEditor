@@ -15,27 +15,18 @@
 ## Orden
 kati, crypto, packaging, network, store, tools, ffi, zigine, core, editor
 
-## Módulos: estado (verify.sh en verde, Linux)
+## Módulos: estado
 | Módulo | Estado |
 |---|---|
-| Rust (paquetes, tools, goose-language, build-orchestrator, hmf) | compila y pasa tests; Goose no instalado, sin smoke test |
-| kati | secciones v2 (Zig) y pasos lib/cli; parche C/C++ pendiente |
-| zigine + HMF | compila; lector HMF en zigine; falta src/bench |
-| editor | viewport HMF, riel, ShaderForge, Tools; estructura Micro IDE definida, sin editor de texto conectado |
-| platform/ | tests, puerta de calidad y ABI desde C en verde; platform-release sin ejecutar |
+| Paquetes y tools (Rust) | compilan y pasan tests |
+| kati | secciones v2 en Zig; parche C/C++ pendiente |
+| zigine + HMF | compila; falta `src/bench`, fuera del build por defecto |
+| editor | viewport HMF, escena, ShaderForge, Code, Problems y Build |
+| platform/ | tests, escáner y ABI en verde; `platform-release` sin ejecutar |
 | core/audio | sin conectar a build.zig ni al editor |
 
-## Siguientes, en orden
-1. Micro IDE: editor de texto Goose, worker LSP, documentos y diagnósticos.
-2. Build Orchestrator conectado a la IU y a platform/targets.
-3. Outliner, Inspector y Timeline con datos del modelo cargado.
-4. Viewport: PBR, morphs, skinning en GPU.
-5. ffi (libtamila.a) y audio.
-
-## Bloque Micro IDE: supervisor, ABI y pestañas (2026-12-30)
-Hecho: supervisor LSP multihilo, ABI C (tools/ide-bridge), pestañas Code y Problems; probado con Goose v2026.8.
-Uso: `zig build run -- archivo.goose`
-Pendiente: varios documentos, aviso al cerrar sin guardar, pestaña Build (build_start/cancel en la ABI), Outliner/Inspector/Timeline.
-
-Hecho después: aviso de cambios sin guardar, pestaña Build (`goose build` -> `build/`), Outliner, Inspector, Transform y Timeline con datos del modelo.
-Pendiente: varios documentos, cancelar también el compilador C hijo, renombrar la barra de estado (datos fijos), edición de transformaciones.
+## Pendiente, en orden
+1. IDE: varios documentos; cancelar también el compilador C hijo.
+2. Viewport: PBR, morphs, skinning en GPU; editar transformaciones.
+3. Curvas, mezclador de audio y herramientas procedurales.
+4. ffi: enlazar `libtamila.a`.

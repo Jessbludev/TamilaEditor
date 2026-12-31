@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZIG_VERSION: 0.17.1
+  RUST_VERSION: "1.91"
+  GOOSE_COMMIT: d836a85f46c9ef2b4b7fbd181f6e024bb6452b26
+
+jobs:
+  caracteres-ocultos:
+    name: Caracteres ocultos (solo cambios)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Pruebas del escáner
+        run: python3 -B -m unittest discover -s tools/kati-scan/scanner
+      - name: Escanear líneas añadidas
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BEFORE}"
+          if [[ -n "$PR_BASE" ]]; then
+            base=$(git merge-base "$PR_BASE" HEAD)
+          elif ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            # Rama nueva o historial reescrito: se compara con main.
+            base=$(git merge-base origin/main HEAD || true)
+            if [[ -z "$base" || "$base" == "$(git rev-parse HEAD)" ]]; then
+              base=$(git rev-parse HEAD~1)
+            fi
+          fi
+          python3 -B tools/kati-scan/scanner/scan_changes.py "$base" HEAD
+
+  verificar:
+    name: Compilar y probar (Linux)
+    needs: caracteres-ocultos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglfw3-dev libgl1-mesa-dev xvfb cmake
+      - name: Zig y Rust
+        run: |
+          python3 -m pip install --user --break-system-packages "ziglang==$ZIG_VERSION"
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > "$HOME/bin/zig"
+          chmod +x "$HOME/bin/zig"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/goose
+          key: goose-${{ runner.os }}-${{ env.GOOSE_COMMIT }}
+      - name: Goose
+        run: |
+          if [[ ! -x "$HOME/goose/b/goose" ]]; then
+            rm -rf "$HOME/goose"
+            git init -q "$HOME/goose"
+            git -C "$HOME/goose" fetch -q --depth 1 https://github.com/aardappel/goose "$GOOSE_COMMIT"
+            git -C "$HOME/goose" checkout -q FETCH_HEAD
+            cmake -S "$HOME/goose" -B "$HOME/goose/b" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$HOME/goose/b" -j"$(nproc)"
+          fi
+          echo "$HOME/goose/b" >> "$GITHUB_PATH"
+      - name: verify.sh
+        env:
+          TAMILA_SKIP_FULL_SCAN: "1"
+        run: ./verify.sh
+      - name: Arranque del editor
+        env:
+          TAMILA_MAX_FRAMES: "60"
+        run: xvfb-run -a ./zig-out/bin/tamila-editor engine/zigine/work/src/asset/hmf/testdata/CesiumMan.hmf

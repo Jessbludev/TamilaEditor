@@ -16,7 +16,8 @@ command -v "$ZIG" >/dev/null || { echo "[verify] falta Zig: $ZIG" >&2; exit 127;
 
 # Capa de plataforma: tests, puerta de calidad y ABI comprobada desde C.
 "$ZIG" build platform-test
-"$ZIG" build platform-scan
+# Escaneo completo del árbol: local. En CI solo se revisan las líneas nuevas.
+[[ -n "${TAMILA_SKIP_FULL_SCAN:-}" ]] || "$ZIG" build platform-scan
 make -C platform abi-check
 
 if command -v goose >/dev/null; then

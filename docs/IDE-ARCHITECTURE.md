@@ -1,6 +1,6 @@
 # TamilaEditor Lab — Micro IDE: arquitectura y responsabilidades
 
-**Estado:** diseño y estructura base. Los servicios Goose LSP y Build Orchestrator todavía no están conectados al ciclo de vida Zig.
+**Estado:** LSP, ABI C y pestañas Code, Problems y Build conectados. Las secciones de diseño describen el objetivo; el estado real está en la sección 13.
 
 ## 1. Objetivo
 
@@ -154,9 +154,6 @@ Esta lista no es API implementada. Ownership, lifetime, sincronización, código
 
 ## 13. Estado real
 
-Ya existen crates `tamila-goose` y `tamila-build`. Esta especificación no afirma que estén conectados a Zig ni que exista un editor de texto funcional. El cliente LSP existente debe revisarse y probarse antes de declararlo robusto. No generar capturas nuevas hasta ejecutar el binario real.
+Implementado: supervisor LSP (`tools/goose-language/src/supervisor.rs`), ABI C (`tools/ide-bridge`, cabecera en `tools/tool-api/include`), host Zig (`editor/ide/host.zig`), diagnósticos, guardado, aviso al salir y `goose build` cancelable.
 
-
-## Inspección y avance de ejecución
-
-Los hallazgos de la revisión del cliente LSP y del Build Orchestrator, junto con los límites de esta fase, están registrados en [`INSPECTION-2026-12-30.md`](INSPECTION-2026-12-30.md). La corrección de preservación de notificaciones no convierte el cliente síncrono en un worker seguro para UI; la frontera y el supervisor multihilo siguen pendientes.
+Pendiente: varios documentos, navegación al diagnóstico, selección de target desde `platform/targets` y terminación del árbol de procesos al cancelar.

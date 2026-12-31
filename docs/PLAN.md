@@ -140,7 +140,7 @@ inferior → statusbar) porque ya funciona y coincide con la disposición del do
 | Centro | `#tab-viewport` `#tab-uv` `#tab-shader` | `drawViewport` `drawUV` `drawShader` |
 | Derecha | `#tab-inspector` `#tab-transform` `#tab-material` `#tab-rig` | `drawInspector` `drawTransform` `drawMaterial` `drawRig` |
 | Inferior | `#tab-timeline` `#tab-curves` `#tab-audio` `#tab-console` `#tab-profiler` | `drawTimeline` `drawCurves` `drawAudio` `drawConsole` `drawProfiler` |
-| Estado | `#statusbar` | en `main.zig` (pendiente) |
+| Estado | `#statusbar` | en `editor/panels.zig` |
 
 ## 6. Disciplina Big-O (transversal)
 
