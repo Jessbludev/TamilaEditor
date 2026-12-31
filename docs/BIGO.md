@@ -73,6 +73,16 @@ Ninguna de estas operaciones está en un hot path: la puerta y el generador se
 ejecutan una vez por publicación. La tabla está para que el coste no se
 desconozca, no para justificar más trabajo.
 
+## v0.5 — Paneles de escena con datos del modelo (2026-12-30)
+
+| Operación | Antes | Ahora |
+|---|---|---|
+| Panel Material (`drawMaterial`) | O(1), texto fijo | **O(M)** por frame visible, M = materiales; muestra cuatro componentes por material |
+| Panel Rig (`drawRig`) | O(1), texto fijo | **O(A + S)** por frame visible, A = clips y S = bytes totales de sus nombres |
+
+La medición de tiempo por panel queda pendiente: no se recopiló telemetría y Zig no está
+instalado en el entorno que aplicó el cambio.
+
 ## Por qué existe este registro
 
 El coste de un hot path que no está anotado es un coste que nadie optimiza a tiempo.

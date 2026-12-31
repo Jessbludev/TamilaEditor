@@ -266,6 +266,7 @@ pub fn modelName() []const u8 {
     return name;
 }
 
+/// O(M) por frame con M = materiales del modelo; un registro y cuatro componentes por material.
 pub fn drawMaterial(ui: ?*c.TamilaUi) void {
     if (!ready(ui)) return;
     for (asset.materials, 0..) |m, i| {
@@ -274,6 +275,7 @@ pub fn drawMaterial(ui: ?*c.TamilaUi) void {
     }
 }
 
+/// O(A + S) por frame con A = clips y S = bytes totales de sus nombres.
 pub fn drawRig(ui: ?*c.TamilaUi) void {
     if (!ready(ui)) return;
     line(ui, "Huesos  {d}", .{asset.bones.len});
