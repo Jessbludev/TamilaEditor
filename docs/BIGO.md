@@ -83,6 +83,24 @@ desconozca, no para justificar más trabajo.
 La medición de tiempo por panel queda pendiente: no se recopiló telemetría y Zig no está
 instalado en el entorno que aplicó el cambio.
 
+## v0.6 — Runtime de audio y bake Lua (2026-12-31)
+
+| Operación | Antes | Ahora |
+|---|---|---|
+| Render del grafo (`Graph.render`) | — | **O(N·Q)** con N ≤ 8 nodos y Q = 128 muestras; buffers en línea y cero asignaciones en el callback |
+| Render con eventos (`Runtime.render`) | — | **O(N·Q + K)**, K = comandos SPSC + eventos aplicados; cursores monotónicos y eventos en la muestra exacta |
+| Push/pop SPSC | — | **O(1)** por comando; capacidad fija de 1.024, drain O(K) |
+| Consulta de automatización (`Curve.valueAt`) | — | **O(1) amortizado por muestra**; cada punto se visita como máximo una vez mientras avanza el cursor |
+| Carga de banco (`Bank.load`) | — | **O(S² + bytes + E + A + G + D)**, S ≤ 64 secciones; validación zero-copy sin asignaciones |
+| Bake Lua → PBR | — | **O(script + E log E + bytes)**, orden estable; E ≤ 65.536, memoria Lua ≤ 32 MiB y 50 M instrucciones |
+
+El quantum de 128 muestras dura 2,67 ms a 48 kHz. Aunque el trabajo está acotado por
+banco (65.536 eventos) y por ring (1.024 comandos), el parche no fija un máximo K por
+quantum: un banco puede concentrar eventos en una sola muestra. No hay p50/p99 en hardware
+objetivo; no se afirma que el peor caso cumpla la fecha límite del callback. `zig build test`
+y `zig build audio-bake` pasaron en sandbox; la compilación de la UI quedó sin verificar
+por faltar la librería de sistema GLFW.
+
 ## Por qué existe este registro
 
 El coste de un hot path que no está anotado es un coste que nadie optimiza a tiempo.
