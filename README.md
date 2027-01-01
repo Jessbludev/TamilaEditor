@@ -28,6 +28,7 @@ zig build run -- modelo.hmf archivo.goose   # ambos argumentos son opcionales
 | `engine/zigine/` | Motor y lector HMF |
 | `packages/tamila/` | crypto, packaging, network, store y ffi (Rust) |
 | `tools/` | VCS, Goose, build, HMF y escáner |
+| `tools/audio_bake/` | Bake de bancos de audio desde Lua (solo authoring) |
 | `platform/` | Perfiles de target y publicación |
 | `third_party/kati/`, `vendor/` | Dependencias incluidas |
 

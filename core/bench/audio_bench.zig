@@ -12,12 +12,12 @@
 //! Memoria: pools fijos del arnés; cero asignaciones en el bucle medido.
 
 const std = @import("std");
-const polyblep = @import("../audio/dsp/polyblep.zig");
-const svfmod = @import("../audio/dsp/svf.zig");
-const engine_mod = @import("../audio/engine.zig");
-const fft_mod = @import("../audio/dsp/fft.zig");
-const runtime_mod = @import("../audio/runtime.zig");
-const spsc_mod = @import("../audio/spsc.zig");
+const polyblep = @import("audio").polyblep;
+const svfmod = @import("audio").svf;
+const engine_mod = @import("audio").engine;
+const fft_mod = @import("audio").fft;
+const runtime_mod = @import("audio").runtime;
+const spsc_mod = @import("audio").spsc;
 
 const sr: f32 = 48000.0;
 const quantum: usize = 128;

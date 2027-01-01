@@ -104,6 +104,41 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Tests del core y de la capa de plataforma");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = shading })).step);
 
+    // ── Audio (core/audio) ───────────────────────────────────────────────
+    const kati_mod = b.addModule("kati", .{ .root_source_file = b.path("third_party/kati/zig/src/kati.zig"), .target = target, .optimize = optimize });
+    const audio = b.addModule("audio", .{ .root_source_file = b.path("core/audio/audio.zig"), .target = target, .optimize = optimize });
+    audio.addImport("kati", kati_mod);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = audio })).step);
+
+    // ── Bake Lua -> .pbr (solo authoring: el runtime no enlaza Lua) ─────
+    const lua_c = b.addTranslateC(.{ .root_source_file = b.path("tools/audio_bake/lua_c.h"), .target = target, .optimize = optimize });
+    lua_c.addIncludePath(b.path("vendor/lua"));
+    const bake = b.createModule(.{ .root_source_file = b.path("tools/audio_bake/bake.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    bake.addImport("audio", audio);
+    bake.addImport("lua", lua_c.createModule());
+    bake.addIncludePath(b.path("vendor/lua"));
+    var lua_files: [26][]const u8 = undefined;
+    for ([_][]const u8{ "lapi", "lcode", "lctype", "ldebug", "ldo", "ldump", "lfunc", "lgc", "llex", "lmem", "lobject", "lopcodes", "lparser", "lstate", "lstring", "ltable", "ltm", "lundump", "lvm", "lzio", "lauxlib", "lbaselib", "lcorolib", "lmathlib", "lstrlib", "ltablib" }, &lua_files) |name, *file| {
+        file.* = b.fmt("vendor/lua/{s}.c", .{name});
+    }
+    // Semilla de hashing fija: el mismo script produce el mismo banco.
+    bake.addCSourceFiles(.{ .files = &lua_files, .flags = &.{ "-std=c99", "-Dluai_makeseed(L)=0u" } });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = bake })).step);
+
+    const bake_exe = b.addExecutable(.{ .name = "tamila-bake", .root_module = b.createModule(.{ .root_source_file = b.path("tools/audio_bake/main.zig"), .target = target, .optimize = optimize }) });
+    bake_exe.root_module.addImport("bake", bake);
+    b.installArtifact(bake_exe);
+    b.step("audio-bake", "Compila tamila-bake sin el editor").dependOn(&b.addInstallArtifact(bake_exe, .{}).step);
+
+    // ── Fixtures y bench de audio ────────────────────────────────────────
+    for ([_][2][]const u8{ .{ "audio-fixtures", "core/fixtures_main.zig" }, .{ "audio-bench", "core/bench_main.zig" } }) |entry| {
+        const tool = b.addExecutable(.{ .name = entry[0], .root_module = b.createModule(.{ .root_source_file = b.path(entry[1]), .target = target, .optimize = if (std.mem.eql(u8, entry[0], "audio-bench")) .ReleaseFast else optimize }) });
+        tool.root_module.addImport("audio", audio);
+        const run_tool = b.addRunArtifact(tool);
+        run_tool.setCwd(b.path("."));
+        b.step(entry[0], entry[1]).dependOn(&run_tool.step);
+    }
+
     b.installArtifact(exe);
 
     const run = b.addRunArtifact(exe);

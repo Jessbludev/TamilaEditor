@@ -87,6 +87,11 @@ pub const Doc = struct {
     /// Anade una seccion. No copia: el llamante mantiene el buffer vivo.
     pub fn add(self: *Doc, kind: u32, record_size: u32, count: u64, alignment: u32, data: []const u8, size: u64) Error!void {
         if (self.count >= MAX_SECTIONS) return error.SectionTooMany;
+        if (data.len != size) return error.SectionCountMismatch;
+        if (record_size > 0) {
+            const want = std.math.mul(u64, count, record_size) catch return error.SectionCountMismatch;
+            if (want != size) return error.SectionCountMismatch;
+        } else if (count != 1) return error.SectionCountMismatch;
         if (alignment == 0 or (alignment & (alignment - 1)) != 0 or alignment > ALIGN_MAX) return error.SectionAlignment;
         self.sections[self.count] = .{
             .kind = kind,
@@ -164,16 +169,23 @@ pub fn readDirectory(payload: []const u8) Error!Dir {
 }
 
 /// Valida el documento: una pasada, fail-closed, un codigo por caso.
+/// La entrada no es confiable: toda la aritmetica comprueba desbordamiento.
 pub fn validate(data: []const u8, dir: Dir, known_kinds: []const u32, strict: bool) Error!void {
+    const base: u64 = dir.payload_offset;
+    if (base > data.len or dir.payload_len > data.len - base) return error.SectionOutOfRange;
+    const limit = base + dir.payload_len;
+    // Ninguna seccion puede pisar el directorio.
+    const first = base + 4 + @as(u64, DIR_SIZE) * dir.count;
     var i: usize = 0;
     while (i < dir.count) : (i += 1) {
         const s = dir.items[i];
+        if (s.offset < first or s.offset > limit or s.size > limit - s.offset) return error.SectionOutOfRange;
         const end = s.offset + s.size;
-        if (s.offset < dir.payload_offset or end > data.len) return error.SectionOutOfRange;
         if (s.alignment == 0 or (s.alignment & (s.alignment - 1)) != 0 or s.alignment > ALIGN_MAX) return error.SectionAlignment;
         if (s.offset % s.alignment != 0) return error.SectionAlignment;
         if (s.record_size > 0) {
-            if (s.count * s.record_size != s.size) return error.SectionCountMismatch;
+            const want = std.math.mul(u64, s.count, s.record_size) catch return error.SectionCountMismatch;
+            if (want != s.size) return error.SectionCountMismatch;
         } else if (s.count != 1) {
             return error.SectionCountMismatch;
         }
@@ -208,6 +220,7 @@ pub const Span = struct {
 pub fn span(data: []const u8, dir: Dir, kind: u32) ?Span {
     for (dir.items[0..dir.count]) |s| {
         if (s.kind != kind) continue;
+        if (s.offset > data.len or s.size > data.len - s.offset) return null;
         return .{
             .data = data[@intCast(s.offset)..@intCast(s.offset + s.size)],
             .count = s.count,

@@ -1,7 +1,7 @@
 //! Runtime del grafo: comandos por SPSC + automatizacion sample-accurate.
 //!
 //! BIG O por quantum:
-//!   Render           : O(N + K) con N = nodos y K = comandos consumidos del SPSC.
+//!   Render           : O(N * Q + K): Q = muestras, K = comandos y eventos del bloque.
 //!   Automatizacion   : O(1) por muestra (cursor monotono por curva).
 //!   SPSC              : O(1) por comando.
 //! Memoria: buffers en linea; cero asignaciones en el callback.
@@ -14,6 +14,7 @@ const std = @import("std");
 const graph_mod = @import("graph.zig");
 const spsc_mod = @import("spsc.zig");
 const params_mod = @import("params.zig");
+const reader = @import("bank/reader.zig");
 
 pub const quantum: usize = 128;
 pub const cmd_capacity: usize = 1024;
@@ -50,40 +51,80 @@ pub const Runtime = struct {
         self.graphs.publish();
     }
 
-    /// Aplica los comandos pendientes del SPSC. O(K).
-    pub fn applyCommands(self: *Runtime) void {
-        var cmd: spsc_mod.Command = .{};
-        while (self.cmds.pop(&cmd)) {
-            const g = self.graphs.current();
-            if (cmd.node >= g.count) continue;
-            const node = &g.nodes[cmd.node];
-            switch (cmd.kind) {
-                .set_param => switch (cmd.param) {
-                    0 => node.gain = cmd.value,
-                    1 => {
-                        node.freq = cmd.value;
-                        node.osc.setFreq(cmd.value, g.sample_rate);
-                    },
-                    2 => {
-                        node.cutoff = cmd.value;
-                        node.filter.setCutoff(cmd.value, node.q);
-                    },
-                    else => {},
+    /// Publica el grafo y los eventos de un banco ya validado (hilo de control).
+    /// Los eventos NO se copian: `bank.bytes` debe vivir hasta que otra version sea
+    /// adoptada (`adopted()`). `error.Busy`: reintentar tras el siguiente bloque.
+    pub fn loadBank(self: *Runtime, bank: reader.Bank) error{ Busy, BadGraph }!void {
+        if (bank.graph.len == 0 or bank.graph.len > graph_mod.max_nodes or bank.meta.sample_rate == 0) return error.BadGraph;
+        const g = self.graphs.editable() orelse return error.Busy;
+        g.clear();
+        g.sample_rate = @floatFromInt(bank.meta.sample_rate);
+        for (bank.graph) |n| {
+            const id = g.addNode(@fromBackingInt(@intCast(n.kind)), n.input);
+            const node = &g.nodes[id];
+            node.freq = n.freq;
+            node.cutoff = n.cutoff;
+            node.q = n.q;
+            node.gain = n.gain;
+        }
+        g.out = @intCast(g.count - 1);
+        g.events = bank.events;
+        g.prepare();
+        self.graphs.publish();
+    }
+
+    /// true cuando el hilo de audio ya usa la ultima version publicada.
+    pub fn adopted(self: *Runtime) bool {
+        return self.graphs.active.load(.acquire) == self.graphs.finished.load(.acquire);
+    }
+
+    /// O(1). Comun a comandos en vivo y eventos del banco.
+    fn apply(g: *graph_mod.Graph, id: u32, kind: spsc_mod.Command.Kind, param: u32, value: f32) void {
+        if (id >= g.count) return;
+        const node = &g.nodes[id];
+        switch (kind) {
+            .set_param => switch (param) {
+                0 => node.gain = value,
+                1 => if (node.kind == .source) {
+                    node.freq = value;
+                    node.osc.setFreq(value, g.sample_rate);
                 },
-                .note_on => node.osc.noteOn(0.0),
-                .note_off => {},
-            }
+                2 => if (node.kind == .filter) {
+                    node.cutoff = value;
+                    node.filter.setCutoff(value, node.q);
+                },
+                else => {},
+            },
+            .note_on => if (node.kind == .source) node.osc.noteOn(0.0),
+            .note_off => {},
         }
     }
 
-    /// Renderiza un quantum. O(N + K).
+    /// Renderiza un quantum, partiendolo en los frames de los eventos para que cada
+    /// uno caiga en su muestra exacta. O(N * Q + K).
     pub fn render(self: *Runtime, out: []f32) void {
         std.debug.assert(out.len == quantum);
-        self.applyCommands();
-        const g = self.graphs.current();
-        g.render(&self.scratch, out.len, out, self.frame);
+        const slot = self.graphs.acquire();
+        defer self.graphs.release(slot);
+        const g = &self.graphs.slots[slot];
+
+        var cmd: spsc_mod.Command = .{};
+        while (self.cmds.pop(&cmd)) apply(g, cmd.node, cmd.kind, cmd.param, cmd.value);
+
+        if (g.start == null) g.start = self.frame;
+        var done: usize = 0;
+        while (done < out.len) {
+            const now = self.frame + @as(i64, @intCast(done)) - g.start.?;
+            while (g.cursor < g.events.len and g.events[g.cursor].frame <= now) : (g.cursor += 1) {
+                const ev = g.events[g.cursor];
+                apply(g, ev.node, @fromBackingInt(@intCast(ev.kind)), ev.param, ev.value);
+            }
+            var n: usize = out.len - done;
+            if (g.cursor < g.events.len) n = @intCast(@min(@as(i64, @intCast(n)), g.events[g.cursor].frame - now));
+            g.render(&self.scratch, n, out[done..][0..n], self.frame + @as(i64, @intCast(done)));
+            done += n;
+        }
         self.frame += @intCast(out.len);
-        self.graphs.markFinished();
     }
 };
 

@@ -96,7 +96,21 @@ python coinciden, el error no es del motor.
 
 - **M1** (format core): el contrato ya está; la sección cruda tipada que el banco usa es exactamente
   la capacidad que falta en la librería.
-- **M2** (motor): el escritor temporal (`core/audio/bank/writer_temp.zig`) produce **estos mismos
-  bytes**; cuando la librería esté lista, se cambia el escritor, no el motor.
-- **M3**: el swap real exige que el escritor de la librería produzca el mismo binario byte a byte.
-  Ese es el criterio de salida de M3, y se comprueba con el golden de arriba.
+- **M3 (hecho)**: el escritor temporal se retiró; `bank/writer.zig` usa las secciones de Kati y
+  reproduce el golden byte a byte (544 bytes, CRC32C `0xf509217e`). El lector usa el parser de Kati.
+
+## 6. Reglas de carga y transporte
+
+- El banco es el formato de transporte entre authoring y runtime: los registros se escriben tal
+  cual y se leen como spans. Requisitos: little endian y buffer alineado a 8.
+- Más estricto que v0 inicial (los bytes no cambian): `input < id`, fuente sin entrada, filtro y
+  ganancia con entrada, `node_count` igual al número de nodos, floats finitos, frames de evento
+  no negativos, `param` y `kind` en 0..2.
+- `Runtime.loadBank` no copia los eventos: el buffer vive hasta que `adopted()` sea true tras la
+  siguiente carga. Los frames son relativos al primer bloque de esa versión.
+- Aún sin consumidor en el runtime: `automation`, `decision`, `sample_refs`, loop. Sin sección PCM.
+
+## 7. Bake desde Lua
+
+`zig build audio-bake && zig-out/bin/tamila-bake script.lua banco.pbr`. La API del script está
+documentada en la cabecera de `tools/audio_bake/bake.zig`.
