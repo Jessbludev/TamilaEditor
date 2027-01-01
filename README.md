@@ -29,6 +29,7 @@ zig build run -- modelo.hmf archivo.goose   # ambos argumentos son opcionales
 | `packages/tamila/` | crypto, packaging, network, store y ffi (Rust) |
 | `tools/` | VCS, Goose, build, HMF y escáner |
 | `tools/audio_bake/` | Bake de bancos de audio desde Lua (solo authoring) |
+| `tools/audio_play/` | Reproduce un banco `.pbr` en el dispositivo de audio |
 | `platform/` | Perfiles de target y publicación |
 | `third_party/kati/`, `vendor/` | Dependencias incluidas |
 

@@ -114,3 +114,8 @@ python coinciden, el error no es del motor.
 
 `zig build audio-bake && zig-out/bin/tamila-bake script.lua banco.pbr`. La API del script está
 documentada en la cabecera de `tools/audio_bake/bake.zig`.
+
+## 8. Escuchar un banco
+
+`zig build audio-play && zig-out/bin/tamila-play banco.pbr [segundos]` (2 s por defecto), por el
+dispositivo por defecto del sistema. El banco no tiene duracion propia, por eso se indica.

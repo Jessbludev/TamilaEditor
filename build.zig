@@ -130,6 +130,16 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(bake_exe);
     b.step("audio-bake", "Compila tamila-bake sin el editor").dependOn(&b.addInstallArtifact(bake_exe, .{}).step);
 
+    // ── Salida al dispositivo (miniaudio) ───────────────────────────────
+    const play_mod = b.createModule(.{ .root_source_file = b.path("tools/audio_play/play.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    play_mod.addImport("audio", audio);
+    play_mod.addIncludePath(b.path("vendor/miniaudio"));
+    play_mod.addCSourceFile(.{ .file = b.path("tools/audio_play/device.c"), .flags = &.{ "-std=c11", "-fno-sanitize=undefined" } });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = play_mod })).step);
+    const play_exe = b.addExecutable(.{ .name = "tamila-play", .root_module = play_mod });
+    b.installArtifact(play_exe);
+    b.step("audio-play", "Compila tamila-play sin el editor").dependOn(&b.addInstallArtifact(play_exe, .{}).step);
+
     // ── Fixtures y bench de audio ────────────────────────────────────────
     for ([_][2][]const u8{ .{ "audio-fixtures", "core/fixtures_main.zig" }, .{ "audio-bench", "core/bench_main.zig" } }) |entry| {
         const tool = b.addExecutable(.{ .name = entry[0], .root_module = b.createModule(.{ .root_source_file = b.path(entry[1]), .target = target, .optimize = if (std.mem.eql(u8, entry[0], "audio-bench")) .ReleaseFast else optimize }) });

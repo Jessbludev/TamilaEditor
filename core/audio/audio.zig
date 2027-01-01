@@ -13,7 +13,8 @@ pub const svf = @import("dsp/svf.zig");
 pub const window = @import("dsp/window.zig");
 pub const polyblep = @import("dsp/polyblep.zig");
 pub const pcm = @import("sink/pcm.zig");
+pub const pull = @import("sink/pull.zig");
 
 test {
-    _ = .{ schema, reader, writer, runtime, graph, spsc, params, engine, fft, stft, svf, window, polyblep, pcm };
+    _ = .{ schema, reader, writer, runtime, graph, spsc, params, engine, fft, stft, svf, window, polyblep, pcm, pull };
 }
