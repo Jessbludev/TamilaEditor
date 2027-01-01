@@ -5,3 +5,5 @@ platform/binary/
 __pycache__/
 *.tamila-tmp
 fx/
+node_modules/
+tools/hebras/viewer/dist/
