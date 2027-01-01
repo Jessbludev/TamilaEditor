@@ -6,9 +6,9 @@
 //!   SPSC              : O(1) por comando.
 //! Memoria: buffers en linea; cero asignaciones en el callback.
 //!
-//! El criterio de H2: un evento con timestamp cae en la **muestra exacta**. Con la
-//! automatizacion por curva y el cursor monotono, el cambio de ganancia se produce en
-//! el frame del punto de ruptura, ni una muestra antes ni despues.
+//! Los eventos del banco con timestamp caen en la **muestra exacta**. Los comandos SPSC
+//! se consumen en FIFO al inicio del quantum que drena la cola; `Command.frame` es
+//! metadato y no agenda una muestra del callback.
 
 const std = @import("std");
 const graph_mod = @import("graph.zig");
@@ -156,7 +156,7 @@ test "el runtime es determinista" {
     for (oa, ob) |x, y| try std.testing.expectEqual(x, y);
 }
 
-test "un comando del SPSC cambia el parametro en el bloque siguiente" {
+test "Command.frame no retrasa el comando hasta el frame solicitado" {
     var rt = Runtime.init();
     try rt.buildDefault(48000);
     rt.curves[0].setPoints(&.{
@@ -167,9 +167,11 @@ test "un comando del SPSC cambia el parametro en el bloque siguiente" {
     var before: f32 = 0;
     for (out) |v| before = @max(before, @abs(v));
 
-    // el control encola un cambio de cutoff
-    try std.testing.expect(rt.cmds.push(.{ .node = 1, .param = 2, .value = 200.0 }));
+    // Aunque la marca queda dos quantums por delante, el comando se aplica al drenar la cola.
+    const requested_frame = rt.frame + @as(i64, @intCast(quantum * 2));
+    try std.testing.expect(rt.cmds.push(.{ .frame = requested_frame, .node = 1, .param = 2, .value = 200.0 }));
     rt.render(&out);
+    try std.testing.expectEqual(@as(f32, 200.0), rt.graphs.current().nodes[1].cutoff);
     var after: f32 = 0;
     for (out) |v| after = @max(after, @abs(v));
     try std.testing.expect(before > 0.0);

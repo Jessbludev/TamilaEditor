@@ -94,12 +94,17 @@ instalado en el entorno que aplicó el cambio.
 | Carga de banco (`Bank.load`) | — | **O(S² + bytes + E + A + G + D)**, S ≤ 64 secciones; validación zero-copy sin asignaciones |
 | Bake Lua → PBR | — | **O(script + E log E + bytes)**, orden estable; E ≤ 65.536, memoria Lua ≤ 32 MiB y 50 M instrucciones |
 
+La marca de los eventos del banco sí determina la muestra exacta. Los comandos SPSC se
+consumen en FIFO al inicio del quantum que drena la cola; `Command.frame` es metadato y no
+agenda su aplicación dentro del bloque.
+
 El quantum de 128 muestras dura 2,67 ms a 48 kHz. Aunque el trabajo está acotado por
 banco (65.536 eventos) y por ring (1.024 comandos), el parche no fija un máximo K por
 quantum: un banco puede concentrar eventos en una sola muestra. No hay p50/p99 en hardware
 objetivo; no se afirma que el peor caso cumpla la fecha límite del callback. `zig build test`
-y `zig build audio-bake` pasaron en sandbox; la compilación de la UI quedó sin verificar
-por faltar la librería de sistema GLFW.
+y `zig build audio-bake` pasaron en sandbox. La verificación final de `./verify.sh` también
+pasó, incluida la compilación de la UI, tras instalar las dependencias de desarrollo GLFW y
+Wayland; Goose no está instalado y su smoke test se omitió.
 
 ## Por qué existe este registro
 
