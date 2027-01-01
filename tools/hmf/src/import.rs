@@ -1,5 +1,5 @@
 //! GLB -> chunks HMF1.
-use crate::{Chunk, Error, Result, err, vertex::*};
+use crate::{COLR_RGBA8, Chunk, Error, Result, err, vertex::*};
 use glam::{Mat3, Mat4, Vec3};
 use base64::Engine;
 use std::{collections::HashMap, path::{Component, Path}};
@@ -149,7 +149,7 @@ pub fn from_gltf(bytes: &[u8], base: Option<&Path>) -> Result<Imported> {
             if prim.mode() != gltf::mesh::Mode::Triangles { return err("solo triángulos"); }
             for (sem, _) in prim.attributes() {
                 use gltf::Semantic as S;
-                if matches!(sem, S::Colors(_) | S::TexCoords(1..) | S::Joints(1..) | S::Weights(1..)) {
+                if matches!(sem, S::Colors(1..) | S::TexCoords(1..) | S::Joints(1..) | S::Weights(1..)) {
                     warnings.push(format!("atributo {sem:?} omitido (nodo {ni})"));
                 }
             }
@@ -169,6 +169,11 @@ pub fn from_gltf(bytes: &[u8], base: Option<&Path>) -> Result<Imported> {
                 || (skin.is_some() && (joints.len() != count || weights.len() != count))
             {
                 return err("atributos con conteos distintos o faltantes");
+            }
+
+            let colors: Option<Vec<[u8; 4]>> = r.read_colors(0).map(|c| c.into_rgba_u8().collect());
+            if colors.as_ref().is_some_and(|c| c.len() != count) {
+                return err("COLOR_0 con conteo distinto");
             }
 
             let src_indices: Vec<u32> = r.read_indices()
@@ -277,6 +282,12 @@ pub fn from_gltf(bytes: &[u8], base: Option<&Path>) -> Result<Imported> {
                     }
                 }
                 chunks.push(Chunk { id: *b"MORF", flags: 0, data: m });
+            }
+
+            // COLR va tras MESH (y su MORF): un RGBA8 lineal por vértice usado.
+            if let Some(c) = &colors {
+                let data = used.iter().flat_map(|&i| c[i]).collect();
+                chunks.push(Chunk { id: *b"COLR", flags: COLR_RGBA8, data });
             }
         }
         group = group.checked_add(1).ok_or(Error("demasiados meshes".into()))?;

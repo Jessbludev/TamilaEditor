@@ -171,6 +171,7 @@ dependencies = [
  "blake3",
  "glam",
  "gltf",
+ "hebras",
  "serde_json",
  "zstd",
 ]

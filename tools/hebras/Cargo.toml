@@ -2,7 +2,7 @@
 name = "hebras"
 version.workspace = true
 edition.workspace = true
-license = "MIT"
+license.workspace = true
 description = "Groom capilar por guias: millones de hebras finas sin simular cada una."
 
 [[bin]]

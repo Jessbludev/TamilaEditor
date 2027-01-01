@@ -94,9 +94,20 @@ pub fn export_glb(groom: &Groom, source: Option<&Source>, opts: &ExportOpts) -> 
     };
     let mut bin = source.map(|s| s.bin.clone()).unwrap_or_default();
     ensure_skeletons(&mut doc);
+    // El pelo cuelga de la cabeza. Sin origen se crea el hueso; con origen se usa el suyo.
+    let head = match source {
+        Some(_) => find_head(&doc).map(|n| Head { node: n, created: false }),
+        None => {
+            let mut node = Json::object();
+            node.insert("name", json::str_j("head"));
+            let n = push_node(&mut doc, node);
+            push_scene_node(&mut doc, n);
+            Some(Head { node: n, created: true })
+        }
+    };
     let ribbons = eval::build_ribbons(groom, opts.ribbons.max(1), opts.segments.max(2));
     let groom_blob = format::write_groom(groom);
-    append_hair(&mut doc, &mut bin, groom, &ribbons, &groom_blob, opts)?;
+    append_hair(&mut doc, &mut bin, groom, &ribbons, &groom_blob, opts, head)?;
     let json = json::to_string(&doc);
     Ok(pack_glb(&json, &bin))
 }
@@ -163,6 +174,7 @@ fn append_hair(
     ribbons: &RibbonMesh,
     groom_blob: &[u8],
     opts: &ExportOpts,
+    head: Option<Head>,
 ) -> Result<(), String> {
     use_extension(doc, "KHR_materials_anisotropy");
     use_extension(doc, "SF_hair_groom");
@@ -200,11 +212,11 @@ fn append_hair(
         node.insert("name", json::str_j("HebrasCuero"));
         node.insert("mesh", json::num_i(mesh as i64));
         let idx = push_node(doc, node);
-        push_scene_node(doc, idx);
+        attach(doc, head, idx)?;
     }
 
     let (joint_nodes, chains_world) = if opts.springs {
-        let built = push_spring_rig(doc, ribbons);
+        let built = push_spring_rig(doc, ribbons, head)?;
         (Some(built.0), Some(built.1))
     } else {
         (None, None)
@@ -217,9 +229,17 @@ fn append_hair(
     if let Some(joints) = &joint_nodes {
         let skin = push_skin(doc, bin, joints, &chains_world.unwrap())?;
         node.insert("skin", json::num_i(skin as i64));
+        // Un mesh con skin va en la raíz: glTF ignora la jerarquía de su nodo.
+        let idx = push_node(doc, node);
+        push_scene_node(doc, idx);
+    } else {
+        let idx = push_node(doc, node);
+        attach(doc, head, idx)?;
     }
-    let idx = push_node(doc, node);
-    push_scene_node(doc, idx);
+    // Cabeza creada aquí: debe ser joint de algún skin para existir como hueso.
+    if let Some(h) = head.filter(|h| h.created) {
+        add_head_joint(doc, h.node);
+    }
 
     let mut ext = Json::object();
     ext.insert("version", json::str_j("1.0"));
@@ -413,7 +433,7 @@ fn push_geometry(
     (p, n, uv, col, tan, skin, i, ())
 }
 
-fn push_spring_rig(doc: &mut Json, ribbons: &RibbonMesh) -> (Vec<usize>, Vec<[Vec3; 4]>) {
+fn push_spring_rig(doc: &mut Json, ribbons: &RibbonMesh, head: Option<Head>) -> Result<(Vec<usize>, Vec<[Vec3; 4]>), String> {
     let base = doc.get("nodes").and_then(|n| n.as_array()).map(|a| a.len()).unwrap_or(0);
     let mut new_nodes: Vec<Json> = Vec::new();
     let anchor = base;
@@ -476,7 +496,7 @@ fn push_spring_rig(doc: &mut Json, ribbons: &RibbonMesh) -> (Vec<usize>, Vec<[Ve
     for n in new_nodes {
         push_node(doc, n);
     }
-    push_scene_node(doc, anchor);
+    attach(doc, head, anchor)?;
 
     let mut spring_ext = Json::object();
     spring_ext.insert("specVersion", json::str_j("1.0"));
@@ -486,7 +506,105 @@ fn push_spring_rig(doc: &mut Json, ribbons: &RibbonMesh) -> (Vec<usize>, Vec<[Ve
     doc.get_mut("extensions")
         .unwrap()
         .insert("VRMC_springBone", spring_ext);
-    (joint_nodes, ribbons.clump_chains.clone())
+    Ok((joint_nodes, ribbons.clump_chains.clone()))
+}
+
+#[derive(Clone, Copy)]
+struct Head {
+    node: usize,
+    created: bool,
+}
+
+/// Hueso de cabeza: el de VRM 1.0 o un joint llamado `head`/`cabeza`.
+pub fn find_head(doc: &Json) -> Option<usize> {
+    let joints: Vec<usize> = doc
+        .get("skins")
+        .and_then(|s| s.as_array())?
+        .iter()
+        .filter_map(|s| s.get("joints").and_then(|j| j.as_array()))
+        .flat_map(|a| a.iter().filter_map(|v| v.as_i64()).map(|v| v as usize))
+        .collect();
+    let vrm = doc
+        .pointer(&["extensions", "VRMC_vrm", "humanoid", "humanBones", "head", "node"])
+        .and_then(|v| v.as_i64())
+        .map(|v| v as usize);
+    if let Some(n) = vrm.filter(|n| joints.contains(n)) {
+        return Some(n);
+    }
+    joints.into_iter().find(|&j| {
+        let name = doc
+            .pointer(&["nodes", &j.to_string(), "name"])
+            .and_then(|n| n.as_str())
+            .unwrap_or("")
+            .to_lowercase();
+        ["head", "cabeza"].iter().any(|s| name == *s || name.ends_with(&format!(":{s}")) || name.ends_with(&format!("_{s}")))
+    })
+}
+
+fn world_matrix(doc: &Json, node: usize) -> Result<[f32; 16], String> {
+    let count = doc.get("nodes").and_then(|n| n.as_array()).map(|a| a.len()).unwrap_or(0);
+    let mut world = identity();
+    let mut current = node;
+    for _ in 0..=count {
+        let n = doc.pointer(&["nodes", &current.to_string()]).ok_or("nodo ausente")?;
+        world = mul_mat(&node_matrix(n), &world);
+        let parent = (0..count).find(|p| {
+            doc.pointer(&["nodes", &p.to_string(), "children"])
+                .and_then(|c| c.as_array())
+                .is_some_and(|c| c.iter().any(|v| v.as_i64() == Some(current as i64)))
+        });
+        match parent {
+            Some(p) => current = p,
+            None => return Ok(world),
+        }
+    }
+    Err("jerarquía de nodos con ciclo".into())
+}
+
+fn affine_inverse(m: &[f32; 16]) -> Result<[f32; 16], String> {
+    let a = Vec3::new(m[0], m[1], m[2]);
+    let b = Vec3::new(m[4], m[5], m[6]);
+    let c = Vec3::new(m[8], m[9], m[10]);
+    let det = a.dot(b.cross(c));
+    if det.abs() < 1e-12 {
+        return Err("el hueso de la cabeza tiene escala nula".into());
+    }
+    let rows = [b.cross(c) * (1.0 / det), c.cross(a) * (1.0 / det), a.cross(b) * (1.0 / det)];
+    let t = Vec3::new(m[12], m[13], m[14]);
+    let mut o = identity();
+    for (r, row) in rows.iter().enumerate() {
+        o[r] = row.x;
+        o[4 + r] = row.y;
+        o[8 + r] = row.z;
+        o[12 + r] = -row.dot(t);
+    }
+    Ok(o)
+}
+
+/// Cuelga `child` (en espacio de mundo) de la cabeza sin moverlo; sin cabeza, va a la escena.
+fn attach(doc: &mut Json, head: Option<Head>, child: usize) -> Result<(), String> {
+    let Some(head) = head else {
+        push_scene_node(doc, child);
+        return Ok(());
+    };
+    let inverse = affine_inverse(&world_matrix(doc, head.node)?)?;
+    let nodes = doc.get_mut("nodes").unwrap().as_array_mut().unwrap();
+    if inverse != identity() {
+        nodes[child].insert("matrix", Json::Arr(inverse.iter().map(|&v| json::num_f(v as f64)).collect()));
+    }
+    if nodes[head.node].get("children").is_none() {
+        nodes[head.node].insert("children", Json::array());
+    }
+    nodes[head.node].get_mut("children").unwrap().push(json::num_i(child as i64));
+    Ok(())
+}
+
+/// Skin de un solo joint sin matrices: bind identidad, la cabeza creada está en el origen.
+fn add_head_joint(doc: &mut Json, head: usize) {
+    let mut skin = Json::object();
+    skin.insert("name", json::str_j("HebrasCabeza"));
+    skin.insert("joints", Json::Arr(vec![json::num_i(head as i64)]));
+    doc.get_mut("skins").unwrap().as_array_mut().unwrap().push(skin);
 }
 
 fn push_skin(

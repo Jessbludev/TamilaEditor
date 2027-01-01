@@ -148,6 +148,9 @@ fn generar(args: &[String], input: Option<String>) -> Result<(), String> {
             springs: !has(args, "--sin-muelle"),
             include_scalp: source.is_none(),
         };
+        if source.as_ref().is_some_and(|s| gltf::find_head(&s.doc).is_none()) {
+            eprintln!("aviso: el origen no tiene hueso de cabeza; el pelo queda suelto y no servirá para HMF");
+        }
         let t2 = Instant::now();
         let glb = gltf::export_glb(&groom, source.as_ref(), &opts)?;
         fs::write(&path, glb).map_err(|e| e.to_string())?;

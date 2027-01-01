@@ -1,5 +1,5 @@
 //! HMF1 -> glTF 2.0 / GLB. Los chunks se tratan como entrada no confiable.
-use crate::{Chunk, Error, Result, err, vertex::oct_decode};
+use crate::{COLR_RGBA8, Chunk, Error, Result, err, vertex::oct_decode};
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 
@@ -161,6 +161,13 @@ pub fn to_gltf(chunks: &[Chunk]) -> Result<(Value, Vec<u8>)> {
         if material != u32::MAX {
             if material as usize >= mat_count { return err("material fuera de rango"); }
             prim["material"] = json!(material);
+        }
+        // COLR del mesh actual: el primero antes del siguiente MESH.
+        if let Some(col) = chunks[k + 1..].iter().take_while(|c| c.id != *b"MESH").find(|c| c.id == *b"COLR") {
+            if col.flags != COLR_RGBA8 || col.data.len() != vc * 4 { return err("COLR inválido"); }
+            let a = o.accessor(&col.data, 5121, "VEC4", vc);
+            o.acc[a]["normalized"] = json!(true);
+            prim["attributes"]["COLOR_0"] = json!(a);
         }
         let mut names = Vec::new();
         if let Some(m) = chunks.get(k + 1).filter(|c| c.id == *b"MORF") {

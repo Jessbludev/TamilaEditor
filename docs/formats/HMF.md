@@ -19,6 +19,8 @@ Datos alineados a 64 B; chunks idénticos comparten offset.
   imágenes u32[5] (base, MR, normal, AO, emissive; MAX = ninguna), alpha_mode u8, double_sided u8, unlit u8.
 - `MORF`: sigue a su MESH. target_count u32; por target: name_len u16, nombre, delta_count u32, scale f32;
   por delta 14 B: vértice u32, posición snorm16[3] * scale, normal snorm8[3] (rango ±2), relleno u8.
+- `COLR` (opcional): sigue a su MESH (tras MORF si existe); `flags` = versión (1 = RGBA8 lineal),
+  4 B por vértice. Un lector que no lo conozca lo ignora; por eso el contenedor sigue en v1.
 - `TEX `: bytes originales; flags 1 PNG, 2 JPEG, 3 KTX2 (color ETC1S q128; normales UASTC RDO 1.0; con mipmaps). El orden es el índice de imagen.
 
 - `ANIM`: uno por animación; ver `src/anim.rs`.
@@ -26,7 +28,7 @@ Datos alineados a 64 B; chunks idénticos comparten offset.
 
 ## Conversión inversa
 `hmf unpack` genera glTF/GLB. No se recupera: precisión cuantizada, nodos que no son huesos,
-morphs animados, cubic spline, samplers, colores por vértice, UV1. KTX2 se decodifica a PNG.
+morphs animados, cubic spline, samplers, UV1. `COLOR_0` se guarda a 8 bits por canal. KTX2 se decodifica a PNG.
 
 ## Vértice
 pos snorm16x4 (w = signo tangente) | normal+tangente oct snorm8x4 | uv unorm16x2 | joints u8x4 | weights unorm8x4
@@ -44,3 +46,8 @@ KTX2 se entrega sin transcodificar.
 ## Ubicación
 - Lector Zig: engine/zigine/work/src/asset/hmf/ (el editor lo usa vía `zigine.hmf`)
 - `hmf pack|unpack|info`: tools/hmf/ (unpack de KTX2 requiere el binario `basisu` en PATH)
+
+## Pelo (hebras)
+`hebras ... --glb` y luego `hmf pack`. El pelo cuelga del hueso de cabeza (VRM 1.0 o joint `head`/`cabeza`;
+sin origen se crea). HMF no conserva muelles, anisotropía ni `SF_hair_groom`: el groom canónico es el `.hbg`.
+El editor y el visor HMF todavía no pintan `COLR`.
