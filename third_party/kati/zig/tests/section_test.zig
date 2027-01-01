@@ -166,3 +166,52 @@ fn hexVal(c: u8) u8 {
         else => 0,
     };
 }
+
+fn oneSection(out: []u8) !usize {
+    const payload = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
+    var doc = kati.section.Doc.init();
+    try doc.add(1, 4, 2, 8, &payload, payload.len);
+    return doc.write(out, 0, 0);
+}
+
+test "offset, size y count hostiles se rechazan sin desbordar" {
+    var out: [256]u8 = undefined;
+    const n = try oneSection(&out);
+    const good = try kati.sectionsRead(out[0..n]);
+    try kati.sectionsValidate(out[0..n], good, &.{1}, true);
+    const max = std.math.maxInt(u64);
+    var d = good;
+    d.items[0].offset = max - 3;
+    try std.testing.expectError(error.SectionOutOfRange, kati.sectionsValidate(out[0..n], d, &.{}, false));
+    d = good;
+    d.items[0].size = max;
+    try std.testing.expectError(error.SectionOutOfRange, kati.sectionsValidate(out[0..n], d, &.{}, false));
+    d = good;
+    d.items[0].count = max;
+    try std.testing.expectError(error.SectionCountMismatch, kati.sectionsValidate(out[0..n], d, &.{}, false));
+    d = good;
+    d.items[0].offset = d.payload_offset; // encima del directorio
+    try std.testing.expectError(error.SectionOutOfRange, kati.sectionsValidate(out[0..n], d, &.{}, false));
+}
+
+test "ningun byte mutado ni truncado rompe el lector" {
+    var out: [256]u8 = undefined;
+    const n = try oneSection(&out);
+    var prng = std.Random.DefaultPrng.init(1);
+    const rnd = prng.random();
+    for (0..20_000) |_| {
+        var bad = out;
+        for (0..1 + rnd.uintLessThan(usize, 8)) |_| bad[rnd.uintLessThan(usize, n)] = rnd.int(u8);
+        const len = if (rnd.boolean()) n else rnd.uintLessThan(usize, n);
+        const dir = kati.sectionsRead(bad[0..len]) catch continue;
+        kati.sectionsValidate(bad[0..len], dir, &.{}, false) catch continue;
+        _ = kati.sectionSpan(bad[0..len], dir, 1);
+    }
+}
+
+test "add rechaza metadatos que no cuadran con los datos" {
+    const payload = [_]u8{ 1, 2, 3, 4 };
+    var doc = kati.section.Doc.init();
+    try std.testing.expectError(error.SectionCountMismatch, doc.add(1, 4, 1, 4, &payload, 8));
+    try std.testing.expectError(error.SectionCountMismatch, doc.add(1, 4, 2, 4, &payload, 4));
+}

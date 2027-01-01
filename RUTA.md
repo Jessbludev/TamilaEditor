@@ -19,11 +19,11 @@ kati, crypto, packaging, network, store, tools, ffi, zigine, core, editor
 | Módulo | Estado |
 |---|---|
 | Paquetes y tools (Rust) | compilan y pasan tests |
-| kati | secciones v2 en Zig; parche C/C++ pendiente |
+| kati | secciones v2 en Zig; C, C++ y Rust pendientes |
 | zigine + HMF | compila; falta `src/bench`, fuera del build por defecto |
 | editor | viewport HMF, escena, ShaderForge, Code, Problems y Build |
 | platform/ | tests, escáner y ABI en verde; `platform-release` sin ejecutar |
-| core/audio | sin conectar a build.zig ni al editor |
+| core/audio | banco sobre Kati, reproducción de eventos y bake Lua (`zig build test`); sin salida a dispositivo ni conexión al editor |
 
 ## Pendiente, en orden
 1. IDE: varios documentos; cancelar también el compilador C hijo.

@@ -17,7 +17,8 @@
 const std = @import("std");
 
 pub const Command = struct {
-    /// Frame exacto de aplicacion; -1 = inmediato (al principio del bloque).
+    /// Marca del productor; -1 = sin marca. El runtime no planifica con este valor.
+    /// Los comandos se consumen FIFO al inicio del quantum que drena la cola.
     frame: i64 = -1,
     node: u32 = 0,
     param: u32 = 0,

@@ -20,6 +20,7 @@ const std = @import("std");
 const polyblep = @import("dsp/polyblep.zig");
 const svfmod = @import("dsp/svf.zig");
 const params_mod = @import("params.zig");
+const schema = @import("bank/schema.zig");
 
 pub const NONE: u32 = 0xffff_ffff;
 pub const max_nodes: usize = 8;
@@ -53,9 +54,18 @@ pub const Graph = struct {
     /// Indice del nodo de salida (el ultimo de la cadena).
     out: u32 = 0,
     sample_rate: f32 = 48000.0,
+    /// Eventos del banco (span zero-copy, frames relativos al inicio de esta version).
+    /// Viajan con el grafo para que el swap los publique a la vez.
+    events: []const schema.Event = &.{},
+    /// Estado del hilo de audio.
+    cursor: usize = 0,
+    start: ?i64 = null,
 
     pub fn clear(self: *Graph) void {
         self.count = 0;
+        self.events = &.{};
+        self.cursor = 0;
+        self.start = null;
     }
 
     /// Anade un nodo y devuelve su id. O(1).
@@ -133,13 +143,12 @@ pub const GraphSet = struct {
         return .{};
     }
 
-    /// Slot que el hilo de control puede editar ahora; null si el hilo de audio esta
-    /// en el otro. O(1).
+    /// Slot libre para el hilo de control; null mientras el hilo de audio no haya
+    /// adoptado la ultima version publicada (podria estar leyendo la anterior). O(1).
     pub fn editable(self: *GraphSet) ?*Graph {
         const act = self.active.load(.acquire);
-        const fin = self.finished.load(.acquire);
-        if (act == fin) return &self.slots[1 - act];
-        return &self.slots[fin];
+        if (act != self.finished.load(.acquire)) return null;
+        return &self.slots[1 - act];
     }
 
     /// Publica la version editada. Solo hilo de control. O(1).
@@ -153,9 +162,13 @@ pub const GraphSet = struct {
         return &self.slots[self.active.load(.acquire)];
     }
 
-    /// El hilo de audio marca que termino el slot que estaba usando. O(1).
-    pub fn markFinished(self: *GraphSet) void {
-        self.finished.store(self.active.load(.monotonic), .release);
+    /// El hilo de audio toma un indice al empezar el bloque y lo devuelve al acabar.
+    pub fn acquire(self: *GraphSet) usize {
+        return self.active.load(.acquire);
+    }
+
+    pub fn release(self: *GraphSet, slot: usize) void {
+        self.finished.store(slot, .release);
     }
 };
 
@@ -176,6 +189,10 @@ test "el swap de version se aplica en la frontera de bloque" {
     const g_active = set.current();
     try std.testing.expectEqual(@as(usize, 1), g_active.count);
     try std.testing.expectApproxEqAbs(440.0, g_active.nodes[0].freq, 1e-6);
+
+    // sin adoptar la version 1, el control no puede tocar el slot en uso
+    try std.testing.expect(set.editable() == null);
+    set.release(set.acquire());
 
     // el control edita la otra version y publica
     {
@@ -211,4 +228,16 @@ test "el grafo renderiza la cadena fuente -> filtro -> ganancia" {
     var peak: f32 = 0;
     for (out) |v| peak = @max(peak, @abs(v));
     try std.testing.expect(peak > 0.1);
+}
+
+test "publicar a mitad de bloque no entrega al control el slot en uso" {
+    var set = GraphSet.init();
+    set.editable().?.clear();
+    const playing = set.acquire(); // bloque en curso
+    set.publish();
+    try std.testing.expect(set.editable() == null);
+    set.release(playing);
+    try std.testing.expect(set.editable() == null);
+    set.release(set.acquire()); // bloque siguiente: adopta la nueva
+    try std.testing.expect(set.editable().? == &set.slots[playing]);
 }

@@ -13,13 +13,14 @@
 //! Memoria: buffers del arnés; cero asignaciones en el bucle de render.
 
 const std = @import("std");
-const polyblep = @import("../audio/dsp/polyblep.zig");
-const svfmod = @import("../audio/dsp/svf.zig");
-const engine_mod = @import("../audio/engine.zig");
-const stft_mod = @import("../audio/dsp/stft.zig");
-const runtime_mod = @import("../audio/runtime.zig");
-const bank_schema = @import("../audio/bank/schema.zig");
-const bank_writer = @import("../audio/bank/writer_temp.zig");
+const audio = @import("audio");
+const polyblep = audio.polyblep;
+const svfmod = audio.svf;
+const engine_mod = audio.engine;
+const stft_mod = audio.stft;
+const runtime_mod = audio.runtime;
+const bank_schema = audio.schema;
+const bank_writer = audio.writer;
 
 const sr: f32 = 48000.0;
 const quantum: usize = 128;
@@ -169,6 +170,7 @@ fn blake3HexBytes(bytes: []const u8) [64]u8 {
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const alloc = init.arena.allocator();
+    try std.Io.Dir.cwd().createDirPath(io, "fx");
     const out = try alloc.alloc(f32, n_samples);
     const out2 = try alloc.alloc(f32, n_samples);
 
@@ -309,7 +311,6 @@ pub fn main(init: std.process.Init) !void {
 
     // ===== M0/M2: el banco de audio (contrato congelado) =====
     {
-        var w = bank_writer.Writer.init();
         const meta = bank_schema.Meta{
             .schema_version = bank_schema.schema_version,
             .sample_rate = 48000,
@@ -338,14 +339,8 @@ pub fn main(init: std.process.Init) !void {
         const refs = [_]bank_schema.SampleRef{
             .{ .sample_id = 7, .flags = 0, .offset = 4096, .length = 48000, ._pad = 0 },
         };
-        try w.addRecords(.meta, bank_schema.Meta, &.{meta});
-        try w.addRecords(.graph, bank_schema.GraphNode, &graph);
-        try w.addRecords(.events, bank_schema.Event, &events);
-        try w.addRecords(.automation, bank_schema.Breakpoint, &automation);
-        try w.addRecords(.decision, bank_schema.DecisionRow, &decision);
-        try w.addRecords(.sample_refs, bank_schema.SampleRef, &refs);
         const bank_buf = try alloc.alloc(u8, 16384);
-        const bank_len = try w.write(bank_buf);
+        const bank_len = try bank_writer.write(bank_buf, .{ .meta = meta, .graph = &graph, .events = &events, .automation = &automation, .decision = &decision, .sample_refs = &refs });
         try writeBytes(io, "fx/bank-v0.pbr", bank_buf[0..bank_len]);
         std.debug.print("FIXTURE\tbank_v0\t{s}\tbytes={d}\n", .{ blake3HexBytes(bank_buf[0..bank_len]), bank_len });
     }

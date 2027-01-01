@@ -208,6 +208,7 @@ fn std_math_max_u64() u64 {
 pub fn sectionsRead(data: []const u8) Error!section.Dir {
     const h = try decodeHeader(data);
     if (!h.flags.has_sections) return error.InvalidFlags;
+    if (h.flags.compressed or h.flags.encrypted or h.flags.big_endian) return error.InvalidFlags;
     if (h.header_len > data.len) return error.InvalidHeader;
     if (h.payload_len > data.len - h.header_len) return error.InvalidHeader;
     const payload = data[h.header_len .. h.header_len + @as(usize, @intCast(h.payload_len))];
