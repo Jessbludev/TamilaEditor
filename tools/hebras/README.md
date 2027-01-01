@@ -5,7 +5,7 @@ Es el mismo reparto de coste que usan XGen, Yeti y el pelo de Houdini en cine:
 unas pocas curvas se peinan y se mueven; el millon se interpola.
 
 El motor vive en Rust, sin dependencias externas, y lo usa el visor web de
-`viewer/` a traves de un espejo en TypeScript que esta **verificado** contra
+`artifacts/viewers/hebras/` a traves de un espejo en TypeScript que esta **verificado** contra
 un dorado versionado (`tests/golden/groom.json`).
 
 ## Coste
@@ -93,10 +93,10 @@ la tabla de alias, la rejilla de guias y la aritmetica de 32 bits del core.
 
 - `tests/golden/groom.json` es el dorado: lo genera el motor y esta versionado.
   Un test de Rust falla si el motor cambia sin regenerarlo.
-- `viewer/scripts/parity.mjs` mide la desviacion del espejo contra el dorado.
+- `artifacts/viewers/hebras/scripts/parity.mjs` mide la desviacion del espejo contra el dorado.
   Devolucion maxima medida el 2026-12-31: **2,384e-7** (2 ulp de f32) sobre
   2.398 valores; la tolerancia fijada es 1e-6.
-- `viewer/scripts/diag.mjs` dice que campo concreto difiere, para cuando algo
+- `artifacts/viewers/hebras/scripts/diag.mjs` dice que campo concreto difiere, para cuando algo
   se mueve.
 
 CI ejecuta la puerta: si el espejo se queda atras, falla el build.

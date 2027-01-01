@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { fingerprint } from "../src/lib/hebras/parity.ts";
 import { scalpFromJson } from "../src/lib/hebras/scalpData.ts";
 
-const golden = JSON.parse(readFileSync(new URL("../../tests/golden/groom.json", import.meta.url), "utf8"));
-const scalp = scalpFromJson(JSON.parse(readFileSync(new URL("../../assets/scalp.json", import.meta.url), "utf8")));
+const golden = JSON.parse(readFileSync(new URL("../../../../tools/hebras/tests/golden/groom.json", import.meta.url), "utf8"));
+const scalp = scalpFromJson(JSON.parse(readFileSync(new URL("../../../../tools/hebras/assets/scalp.json", import.meta.url), "utf8")));
 const ts = fingerprint(scalp);
 
 let worst = { path: "", delta: 0 };

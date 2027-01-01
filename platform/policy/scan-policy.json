@@ -16,7 +16,7 @@
     "vendor/**",
     "platform/binary/**",
     "**/node_modules/**",
-    "tools/hebras/viewer/dist/**"
+    "artifacts/viewers/hebras/dist/**"
   ],
   "homoglyph_policy": "latin-only-sources",
   "emoji_scan": true,

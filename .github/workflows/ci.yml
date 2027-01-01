@@ -85,7 +85,7 @@ jobs:
         with:
           node-version: "22"
       - name: Paridad del espejo TS
-        working-directory: tools/hebras/viewer
+        working-directory: artifacts/viewers/hebras
         run: |
           npm ci --no-audit --no-fund
           npm run parity

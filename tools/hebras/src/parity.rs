@@ -1,8 +1,8 @@
 //! Huella del groom: el contrato que comparan el motor nativo y su espejo TS.
 //!
 //! El dorado se genera aqui y se versiona en tests/golden/. El espejo TS
-//! produce la misma estructura (viewer/src/lib/hebras/parity.ts) y
-//! viewer/scripts/parity.mjs mide la desviacion entre las dos.
+//! produce la misma estructura (artifacts/viewers/hebras/src/lib/hebras/parity.ts) y
+//! artifacts/viewers/hebras/scripts/parity.mjs mide la desviacion entre las dos.
 
 use crate::eval::{eval_strand, MAX_SEGMENTS};
 use crate::groom::{generate, unpack_freq, unpack_len, GroomParams};

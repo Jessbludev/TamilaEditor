@@ -1,7 +1,7 @@
 // Puerta de paridad: el espejo TS tiene que reproducir el dorado que genera
 // el motor nativo (tools/hebras/tests/golden/groom.json).
 //
-//   node tools/hebras/viewer/scripts/parity.mjs [dorado.json]
+//   node artifacts/viewers/hebras/scripts/parity.mjs [dorado.json]
 //
 // Salida: la desviacion maxima por campo y el camino donde ocurre. Sale con
 // codigo 1 si supera la tolerancia.
@@ -15,7 +15,7 @@ import { scalpFromJson } from "../src/lib/hebras/scalpData.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const goldenPath =
-  process.argv[2] ?? join(here, "..", "..", "tests", "golden", "groom.json");
+  process.argv[2] ?? join(here, "..", "..", "..", "..", "tools", "hebras", "tests", "golden", "groom.json");
 
 /**
  * Tolerancia. Las dos implementaciones usan la misma aritmetica de 32 bits y
@@ -26,7 +26,7 @@ const goldenPath =
  */
 const TOLERANCE = 1e-6;
 
-const scalpPath = join(here, "..", "..", "assets", "scalp.json");
+const scalpPath = join(here, "..", "..", "..", "..", "tools", "hebras", "assets", "scalp.json");
 const scalp = scalpFromJson(JSON.parse(readFileSync(scalpPath, "utf8")));
 const golden = JSON.parse(readFileSync(goldenPath, "utf8"));
 const actual = fingerprint(scalp);

@@ -29,7 +29,7 @@ scripts de PWA y marca) y ninguna puerta que detectara la deriva entre las dos c
    hebra caia en la cara de al lado.
 4. **Puerta de paridad obligatoria**: un dorado versionado (`tests/golden/groom.json`) que
    el core genera y el espejo reproduce; un test de Rust falla si el motor cambia sin
-   regenerar el dorado, y `viewer/scripts/parity.mjs` mide la desviacion del espejo.
+   regenerar el dorado, y `artifacts/viewers/hebras/scripts/parity.mjs` mide la desviacion del espejo.
    La tolerancia se fija con la medicion, no con suposiciones.
 
 ## Alternativas descartadas
