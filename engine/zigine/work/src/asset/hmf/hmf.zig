@@ -79,6 +79,8 @@ pub const Mesh = struct {
     vertices: []const Vertex,
     indices: Indices,
     morphs: []const Morph = &.{},
+    /// RGBA8 lineal, uno por vértice; vacío si el mesh no trae color (chunk COLR v1).
+    colors: []const [4]u8 = &.{},
 };
 
 pub const Texture = struct { format: enum(u16) { png = 1, jpeg = 2, ktx2 = 3 }, bytes: []const u8 };
@@ -263,6 +265,11 @@ pub fn load(gpa: Allocator, file: []const u8) Error!Asset {
             if (!last_was_mesh) return error.Corrupt;
             const m = &meshes.items[meshes.items.len - 1];
             m.morphs = try parseMorphs(a, data, m.vertices.len);
+        } else if (is(id, "COLR")) {
+            if (meshes.items.len == 0 or flags != 1) return error.Corrupt;
+            const m = &meshes.items[meshes.items.len - 1];
+            if (m.colors.len != 0 or data.len != m.vertices.len * 4) return error.Corrupt;
+            m.colors = @as([*]const [4]u8, @ptrCast(data.ptr))[0..m.vertices.len];
         } else if (is(id, "MAT ")) {
             if (data.len % 64 != 0) return error.Corrupt;
             asset.materials = @as([*]const Material, @ptrCast(data.ptr))[0 .. data.len / 64];
@@ -326,6 +333,7 @@ fn parseMesh(data: []align(16) const u8) Error!Mesh {
     var m: Mesh = undefined;
     m.group = 0;
     m.morphs = &.{};
+    m.colors = &.{};
     m.material = if (material == std.math.maxInt(u32)) null else material;
     m.center = try c.floats(3);
     m.half_extent = try c.floats(3);
@@ -459,4 +467,17 @@ test "la animación mueve la pose" {
         for (x.rotation, y.rotation) |p, q| moved = moved or @abs(p - q) > 1e-3;
     }
     try std.testing.expect(moved);
+}
+
+test "el pelo trae cabeza y color por vértice (COLR v1)" {
+    var asset = try load(std.testing.allocator, @embedFile("testdata/Hair.hmf"));
+    defer asset.deinit();
+    try std.testing.expect(asset.bones.len > 0);
+    var colored: usize = 0;
+    for (asset.meshes) |m| {
+        if (m.colors.len == 0) continue;
+        try std.testing.expectEqual(m.vertices.len, m.colors.len);
+        colored += 1;
+    }
+    try std.testing.expect(colored > 0);
 }

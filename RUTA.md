@@ -7,7 +7,7 @@
 | core/ | estado: bus, shading, audio | UI |
 | engine/zigine/ | render, assets, HMF; sin ventana dentro del editor | UI del editor |
 | packages/tamila/ | crypto, packaging, network, store, ffi (Rust) | UI |
-| tools/ | VCS, tool-api, adaptador Goose Language y utilidades | compilar el motor/editor |
+| tools/ | VCS, tool-api, adaptador Goose Language, motor de pelo (hebras) y utilidades | compilar el motor/editor |
 | platform/ | perfiles de target, ABI de construcción, puerta de calidad y publicación por plataforma | estado del juego, UI, wire del formato |
 | third_party/kati/ | serialización base | |
 | Goose | lenguaje para herramientas del editor, generación procedural y módulos seleccionados de BloodIce; adaptador CLI en `tools/goose-language` | reemplazar el core Zig o requerir un agente externo |

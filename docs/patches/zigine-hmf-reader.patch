@@ -1,0 +1,830 @@
+From 0e1a97fa01408bc41e58fbfd125f3272693829b8acfd7fdef376a0060ab21743 Mon Sep 17 00:00:00 2001
+From: x <x@x>
+Date: Fri, 1 Jan 2027 05:24:37 +0000
+Subject: [PATCH] =?UTF-8?q?asset/hmf:=20lector=20HMF1=20con=20color=20por?=
+ =?UTF-8?q?=20v=C3=A9rtice=20(COLR=20v1)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ work/build.zig                               |   2 +
+ work/src/asset/hmf/hmf.zig                   | 483 +++++++++++++++++++
+ work/src/asset/hmf/testdata/Hair.hmf         | Bin 0 -> 8965 bytes
+ work/src/asset/hmf/testdata/LICENSE.txt      |   1 +
+ work/src/asset/hmf/testdata/RiggedFigure.hmf | Bin 0 -> 5927 bytes
+ 5 files changed, 486 insertions(+)
+ create mode 100644 work/src/asset/hmf/hmf.zig
+ create mode 100644 work/src/asset/hmf/testdata/Hair.hmf
+ create mode 100644 work/src/asset/hmf/testdata/LICENSE.txt
+ create mode 100644 work/src/asset/hmf/testdata/RiggedFigure.hmf
+
+diff --git a/work/build.zig b/work/build.zig
+index b7b25e9..4332fb7 100644
+--- a/work/build.zig
++++ b/work/build.zig
+@@ -177,6 +177,8 @@ pub fn build(b: *std.Build) void {
+     const run_tests = b.addRunArtifact(tests);
+     const test_step = b.step("test", "Run unit tests");
+     test_step.dependOn(&run_tests.step);
++    const hmf_mod = b.createModule(.{ .root_source_file = b.path("src/asset/hmf/hmf.zig"), .target = target, .optimize = .Debug });
++    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = hmf_mod })).step);
+ 
+     // --- Tests de src/gen/ (MCP-Material) ---
+     // Artefacto aparte y raiz en src/gen_test_root.zig: ver el comentario de ese fichero.
+diff --git a/work/src/asset/hmf/hmf.zig b/work/src/asset/hmf/hmf.zig
+new file mode 100644
+index 0000000..12fc6f2
+--- /dev/null
++++ b/work/src/asset/hmf/hmf.zig
+@@ -0,0 +1,483 @@
++//! Lector HMF1 para el motor. El archivo es entrada no confiable.
++//! Zig 0.17.1. Solo little-endian.
++const std = @import("std");
++const builtin = @import("builtin");
++const zstd = std.compress.zstd;
++const Allocator = std.mem.Allocator;
++const Blake3 = std.crypto.hash.Blake3;
++
++comptime {
++    if (builtin.cpu.arch.endian() != .little) @compileError("HMF1 requiere little-endian");
++}
++
++const header_len = 64;
++const entry_len = 32;
++const max_chunks = 4096;
++const max_raw = 256 << 20;
++const max_total = 1 << 30;
++
++pub const Error = error{ NotHmf, BadVersion, BadHash, Corrupt, TooLarge } || Allocator.Error;
++
++pub const Vertex = extern struct {
++    pos: [4]i16,
++    normal: [2]i8,
++    tangent: [2]i8,
++    uv: [2]u16,
++    joints: [4]u8,
++    weights: [4]u8,
++};
++
++pub const Material = extern struct {
++    base_color: [4]f32,
++    metallic: f32,
++    roughness: f32,
++    emissive: [3]f32,
++    alpha_cutoff: f32,
++    /// base, MR, normal, AO, emissive. maxInt(u32) = ninguna.
++    textures: [5]u32,
++    alpha_mode: u8,
++    double_sided: u8,
++    unlit: u8,
++    _pad: u8,
++};
++
++pub const Delta = extern struct {
++    vertex: u32 align(1),
++    pos: [3]i16 align(1),
++    normal: [3]i8,
++    _pad: u8,
++};
++
++comptime {
++    std.debug.assert(@sizeOf(Vertex) == 24);
++    std.debug.assert(@sizeOf(Material) == 64);
++    std.debug.assert(@sizeOf(Delta) == 14);
++}
++
++pub const Bone = struct {
++    /// -1 = raíz; siempre menor que el índice propio.
++    parent: i32,
++    inverse_bind: [16]f32,
++    translation: [3]f32,
++    rotation: [4]f32,
++    scale: [3]f32,
++    name: []const u8,
++};
++
++pub const Morph = struct { name: []const u8, scale: f32, deltas: []const Delta };
++
++pub const Indices = union(enum) { u16: []const u16, u32: []const u32 };
++
++pub const Mesh = struct {
++    group: u16,
++    material: ?u32,
++    center: [3]f32,
++    half_extent: [3]f32,
++    uv_min: [2]f32,
++    uv_size: [2]f32,
++    /// Listos para subir a GPU sin transformar.
++    vertices: []const Vertex,
++    indices: Indices,
++    morphs: []const Morph = &.{},
++    /// RGBA8 lineal, uno por vértice; vacío si el mesh no trae color (chunk COLR v1).
++    colors: []const [4]u8 = &.{},
++};
++
++pub const Texture = struct { format: enum(u16) { png = 1, jpeg = 2, ktx2 = 3 }, bytes: []const u8 };
++
++pub const Track = struct {
++    bone: u8,
++    path: enum(u8) { translation, rotation, scale },
++    step: bool,
++    times: []const f32,
++    /// xyz o cuaternión xyzw.
++    values: []const [4]f32,
++};
++
++pub const Animation = struct { name: []const u8, duration: f32, tracks: []const Track };
++
++/// Escribe sobre `pose`, que debe empezar como copia de `Asset.bones`.
++pub fn sample(anim: Animation, time: f32, pose: []Bone) void {
++    for (anim.tracks) |t| {
++        var i: usize = 0;
++        while (i + 1 < t.times.len and t.times[i + 1] <= time) i += 1;
++        const j = @min(i + 1, t.times.len - 1);
++        const span = t.times[j] - t.times[i];
++        const f: f32 = if (t.step or span <= 0) 0 else std.math.clamp((time - t.times[i]) / span, 0, 1);
++        const a = t.values[i];
++        var b = t.values[j];
++        if (t.path == .rotation and a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0) {
++            for (&b) |*v| v.* = -v.*;
++        }
++        var v: [4]f32 = undefined;
++        for (&v, a, b) |*o, x, y| o.* = x + (y - x) * f;
++        const bone = &pose[t.bone];
++        switch (t.path) {
++            .translation => bone.translation = v[0..3].*,
++            .scale => bone.scale = v[0..3].*,
++            .rotation => {
++                const n = @sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
++                for (&v) |*x| x.* /= n;
++                bone.rotation = v;
++            },
++        }
++    }
++}
++
++fn parseAnimation(a: Allocator, data: []const u8, bone_count: usize) Error!Animation {
++    var c: Cursor = .{ .data = data };
++    var anim: Animation = undefined;
++    anim.name = try c.text();
++    anim.duration = try c.float();
++    const n = try c.int(u32);
++    if (n > 1024) return error.TooLarge;
++    const tracks = try a.alloc(Track, n);
++    for (tracks) |*t| {
++        t.bone = try c.int(u8);
++        const path = try c.int(u8);
++        t.step = try c.int(u8) == 1;
++        _ = try c.int(u8);
++        const keys: usize = try c.int(u32);
++        if (t.bone >= bone_count or path > 2 or keys == 0 or keys > 1 << 20) return error.Corrupt;
++        t.path = @fromBackingInt(@intCast(path));
++        const times = try a.alloc(f32, keys);
++        for (times) |*x| x.* = try c.float();
++        const values = try a.alloc([4]f32, keys);
++        for (values) |*v| {
++            v.* = .{ 0, 0, 0, 0 };
++            if (path == 1) {
++                for (v) |*x| x.* = @as(f32, @floatFromInt(try c.int(i16))) / 32767;
++            } else {
++                v[0..3].* = try c.floats(3);
++            }
++        }
++        t.times = times;
++        t.values = values;
++    }
++    anim.tracks = tracks;
++    return anim;
++}
++
++pub const Asset = struct {
++    arena: std.heap.ArenaAllocator,
++    bones: []const Bone = &.{},
++    meshes: []const Mesh = &.{},
++    materials: []const Material = &.{},
++    textures: []const Texture = &.{},
++    group_names: []const []const u8 = &.{},
++    animations: []const Animation = &.{},
++
++    pub fn deinit(self: *Asset) void {
++        self.arena.deinit();
++    }
++};
++
++const Cursor = struct {
++    data: []const u8,
++
++    fn take(c: *Cursor, n: usize) Error![]const u8 {
++        if (n > c.data.len) return error.Corrupt;
++        defer c.data = c.data[n..];
++        return c.data[0..n];
++    }
++    fn int(c: *Cursor, comptime T: type) Error!T {
++        return std.mem.readInt(T, (try c.take(@sizeOf(T)))[0..@sizeOf(T)], .little);
++    }
++    fn float(c: *Cursor) Error!f32 {
++        return @bitCast(try c.int(u32));
++    }
++    fn floats(c: *Cursor, comptime n: usize) Error![n]f32 {
++        var out: [n]f32 = undefined;
++        for (&out) |*v| v.* = try c.float();
++        return out;
++    }
++    fn text(c: *Cursor) Error![]const u8 {
++        return c.take(try c.int(u16));
++    }
++};
++
++/// Copia todo a un arena propio: `file` puede liberarse al volver.
++pub fn load(gpa: Allocator, file: []const u8) Error!Asset {
++    if (file.len < header_len or !std.mem.eql(u8, file[0..4], "HMF1")) return error.NotHmf;
++    var h: Cursor = .{ .data = file[4..header_len] };
++    if (try h.int(u16) != 1) return error.BadVersion;
++    _ = try h.int(u16);
++    const count: usize = try h.int(u32);
++    if (try h.int(u32) != header_len) return error.Corrupt;
++    if (try h.int(u64) != file.len) return error.Corrupt;
++    var digest: [32]u8 = undefined;
++    Blake3.hash(file[header_len..], &digest, .{});
++    if (!std.mem.eql(u8, &digest, file[32..64])) return error.BadHash;
++    if (count > max_chunks or header_len + count * entry_len > file.len) return error.Corrupt;
++
++    var asset: Asset = .{ .arena = .init(gpa) };
++    errdefer asset.arena.deinit();
++    const a = asset.arena.allocator();
++    const window = try gpa.alloc(u8, zstd.default_window_len + zstd.block_size_max);
++    defer gpa.free(window);
++
++    var meshes: std.ArrayList(Mesh) = .empty;
++    var textures: std.ArrayList(Texture) = .empty;
++    var total: u64 = 0;
++    var animations: std.ArrayList(Animation) = .empty;
++    var last_was_mesh = false;
++    for (0..count) |i| {
++        var e: Cursor = .{ .data = file[header_len + i * entry_len ..][0..entry_len] };
++        const id = try e.take(4);
++        const codec = try e.int(u16);
++        const flags = try e.int(u16);
++        const off = try e.int(u64);
++        const len = try e.int(u64);
++        const raw = try e.int(u64);
++        if (raw > max_raw) return error.TooLarge;
++        total += raw;
++        if (total > max_total) return error.TooLarge;
++        if (off < header_len + count * entry_len or off > file.len or len > file.len - off) return error.Corrupt;
++        const src = file[@intCast(off)..][0..@intCast(len)];
++        const data = try a.alignedAlloc(u8, .@"16", @intCast(raw));
++        switch (codec) {
++            0 => {
++                if (src.len != data.len) return error.Corrupt;
++                @memcpy(data, src);
++            },
++            1 => {
++                var in: std.Io.Reader = .fixed(src);
++                var d: zstd.Decompress = .init(&in, window, .{});
++                d.reader.readSliceAll(data) catch return error.Corrupt;
++                var extra: [1]u8 = undefined;
++                const more = d.reader.readSliceShort(&extra) catch return error.Corrupt;
++                if (more != 0) return error.Corrupt;
++            },
++            else => return error.Corrupt,
++        }
++        const is = struct {
++            fn eq(x: []const u8, y: *const [4]u8) bool {
++                return std.mem.eql(u8, x, y);
++            }
++        }.eq;
++        if (is(id, "SKEL")) {
++            asset.bones = try parseSkeleton(a, data);
++        } else if (is(id, "MESH")) {
++            var m = try parseMesh(data);
++            m.group = flags;
++            try meshes.append(a, m);
++        } else if (is(id, "MORF")) {
++            if (!last_was_mesh) return error.Corrupt;
++            const m = &meshes.items[meshes.items.len - 1];
++            m.morphs = try parseMorphs(a, data, m.vertices.len);
++        } else if (is(id, "COLR")) {
++            if (meshes.items.len == 0 or flags != 1) return error.Corrupt;
++            const m = &meshes.items[meshes.items.len - 1];
++            if (m.colors.len != 0 or data.len != m.vertices.len * 4) return error.Corrupt;
++            m.colors = @as([*]const [4]u8, @ptrCast(data.ptr))[0..m.vertices.len];
++        } else if (is(id, "MAT ")) {
++            if (data.len % 64 != 0) return error.Corrupt;
++            asset.materials = @as([*]const Material, @ptrCast(data.ptr))[0 .. data.len / 64];
++        } else if (is(id, "TEX ")) {
++            if (flags < 1 or flags > 3) return error.Corrupt;
++            try textures.append(a, .{ .format = @fromBackingInt(@intCast(flags)), .bytes = data });
++        } else if (is(id, "ANIM")) {
++            try animations.append(a, try parseAnimation(a, data, asset.bones.len));
++        } else if (is(id, "GRUP")) {
++            var c: Cursor = .{ .data = data };
++            var names: std.ArrayList([]const u8) = .empty;
++            while (c.data.len > 0) try names.append(a, try c.text());
++            asset.group_names = names.items;
++        }
++        last_was_mesh = is(id, "MESH");
++    }
++    asset.meshes = meshes.items;
++    asset.animations = animations.items;
++    asset.textures = textures.items;
++    try validate(&asset);
++    return asset;
++}
++
++/// Referencias cruzadas: el motor puede indexar sin volver a comprobar.
++fn validate(asset: *const Asset) Error!void {
++    for (asset.materials) |m| {
++        for (m.textures) |t| if (t != std.math.maxInt(u32) and t >= asset.textures.len) return error.Corrupt;
++    }
++    for (asset.meshes) |m| {
++        if (m.material) |i| if (i >= asset.materials.len) return error.Corrupt;
++        if (asset.bones.len == 0) continue;
++        for (m.vertices) |v| {
++            for (v.joints) |j| if (j >= asset.bones.len) return error.Corrupt;
++        }
++    }
++}
++
++fn parseSkeleton(a: Allocator, data: []const u8) Error![]const Bone {
++    var c: Cursor = .{ .data = data };
++    const n = try c.int(u32);
++    if (n > 256) return error.TooLarge;
++    const bones = try a.alloc(Bone, n);
++    for (bones, 0..) |*b, i| {
++        b.parent = try c.int(i32);
++        if (b.parent < -1 or b.parent >= @as(i32, @intCast(i))) return error.Corrupt;
++        b.inverse_bind = try c.floats(16);
++        b.translation = try c.floats(3);
++        b.rotation = try c.floats(4);
++        b.scale = try c.floats(3);
++        b.name = try c.text();
++    }
++    return bones;
++}
++
++fn parseMesh(data: []align(16) const u8) Error!Mesh {
++    var c: Cursor = .{ .data = data };
++    const vc: usize = try c.int(u32);
++    const ic: usize = try c.int(u32);
++    const material = try c.int(u32);
++    const isize_ = try c.int(u32);
++    var m: Mesh = undefined;
++    m.group = 0;
++    m.morphs = &.{};
++    m.colors = &.{};
++    m.material = if (material == std.math.maxInt(u32)) null else material;
++    m.center = try c.floats(3);
++    m.half_extent = try c.floats(3);
++    m.uv_min = try c.floats(2);
++    m.uv_size = try c.floats(2);
++    _ = try c.take(8);
++    if (vc > max_raw / 24 or ic > max_raw / 4 or ic % 3 != 0) return error.Corrupt;
++    const vb = try c.take(vc * 24);
++    m.vertices = @as([*]const Vertex, @ptrCast(@alignCast(vb.ptr)))[0..vc];
++    switch (isize_) {
++        2 => {
++            const ib = try c.take(ic * 2);
++            const s = @as([*]const u16, @ptrCast(@alignCast(ib.ptr)))[0..ic];
++            for (s) |i| if (i >= vc) return error.Corrupt;
++            m.indices = .{ .u16 = s };
++        },
++        4 => {
++            const ib = try c.take(ic * 4);
++            const s = @as([*]const u32, @ptrCast(@alignCast(ib.ptr)))[0..ic];
++            for (s) |i| if (i >= vc) return error.Corrupt;
++            m.indices = .{ .u32 = s };
++        },
++        else => return error.Corrupt,
++    }
++    return m;
++}
++
++fn parseMorphs(a: Allocator, data: []const u8, vertex_count: usize) Error![]const Morph {
++    var c: Cursor = .{ .data = data };
++    const n = try c.int(u32);
++    if (n > 1024) return error.TooLarge;
++    const out = try a.alloc(Morph, n);
++    for (out) |*m| {
++        m.name = try c.text();
++        const count: usize = try c.int(u32);
++        m.scale = try c.float();
++        if (count > vertex_count) return error.Corrupt;
++        const bytes = try c.take(count * 14);
++        m.deltas = @as([*]const Delta, @ptrCast(bytes.ptr))[0..count];
++        for (m.deltas) |d| if (d.vertex >= vertex_count) return error.Corrupt;
++    }
++    return out;
++}
++
++/// Matrices column-major.
++pub const Mat4 = [16]f32;
++
++fn mul(a: Mat4, b: Mat4) Mat4 {
++    var o: Mat4 = undefined;
++    for (0..4) |c| {
++        for (0..4) |r| {
++            o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
++        }
++    }
++    return o;
++}
++
++fn trs(b: Bone) Mat4 {
++    const x, const y, const z, const w = b.rotation;
++    const sx, const sy, const sz = b.scale;
++    const t = b.translation;
++    return .{
++        (1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx,       2 * (x * z - y * w) * sx,       0,
++        2 * (x * y - z * w) * sy,       (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy,       0,
++        2 * (x * z + y * w) * sz,       2 * (y * z - x * w) * sz,       (1 - 2 * (x * x + y * y)) * sz, 0,
++        t[0],                           t[1],                           t[2],                           1,
++    };
++}
++
++/// Paleta de skinning (world * inverse_bind). `bones` puede venir ya posado.
++pub fn skinMatrices(bones: []const Bone, world: []Mat4, palette: []Mat4) void {
++    for (bones, 0..) |b, i| {
++        world[i] = if (b.parent < 0) trs(b) else mul(world[@intCast(b.parent)], trs(b));
++        palette[i] = mul(world[i], b.inverse_bind);
++    }
++}
++
++const fixture = @embedFile("testdata/RiggedFigure.hmf");
++
++test "carga y la paleta en pose base es rígida" {
++    var asset = try load(std.testing.allocator, fixture);
++    defer asset.deinit();
++    try std.testing.expect(asset.meshes.len == 1 and asset.bones.len > 0);
++    var world: [256]Mat4 = undefined;
++    var palette: [256]Mat4 = undefined;
++    skinMatrices(asset.bones, &world, &palette);
++    // No siempre es identidad (glTF lo permite), pero sí una rotación sin escala aquí.
++    for (palette[0..asset.bones.len]) |m| {
++        for (0..3) |c| {
++            const len = m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2];
++            try std.testing.expectApproxEqAbs(@as(f32, 1), len, 1e-3);
++        }
++    }
++}
++
++test "rechaza truncado y alterado" {
++    const gpa = std.testing.allocator;
++    try std.testing.expectError(error.Corrupt, load(gpa, fixture[0 .. fixture.len - 1]));
++    var bad = fixture.*;
++    bad[bad.len - 1] ^= 1;
++    try std.testing.expectError(error.BadHash, load(gpa, &bad));
++}
++
++test "mutaciones con hash válido nunca provocan pánico" {
++    var prng = std.Random.DefaultPrng.init(1);
++    const r = prng.random();
++    for (0..3000) |_| {
++        var bad = fixture.*;
++        for (0..r.intRangeAtMost(usize, 1, 4)) |_| {
++            bad[r.intRangeLessThan(usize, header_len, bad.len)] = r.int(u8);
++        }
++        Blake3.hash(bad[header_len..], bad[32..64], .{});
++        var asset = load(std.testing.allocator, &bad) catch continue;
++        asset.deinit();
++    }
++}
++
++test "la animación mueve la pose" {
++    var asset = try load(std.testing.allocator, fixture);
++    defer asset.deinit();
++    const anim = asset.animations[0];
++    var a: [256]Bone = undefined;
++    var b: [256]Bone = undefined;
++    const n = asset.bones.len;
++    @memcpy(a[0..n], asset.bones);
++    @memcpy(b[0..n], asset.bones);
++    sample(anim, 0, a[0..n]);
++    sample(anim, anim.duration / 2, b[0..n]);
++    var moved = false;
++    for (a[0..n], b[0..n]) |x, y| {
++        for (x.rotation, y.rotation) |p, q| moved = moved or @abs(p - q) > 1e-3;
++    }
++    try std.testing.expect(moved);
++}
++
++test "el pelo trae cabeza y color por vértice (COLR v1)" {
++    var asset = try load(std.testing.allocator, @embedFile("testdata/Hair.hmf"));
++    defer asset.deinit();
++    try std.testing.expect(asset.bones.len > 0);
++    var colored: usize = 0;
++    for (asset.meshes) |m| {
++        if (m.colors.len == 0) continue;
++        try std.testing.expectEqual(m.vertices.len, m.colors.len);
++        colored += 1;
++    }
++    try std.testing.expect(colored > 0);
++}
+diff --git a/work/src/asset/hmf/testdata/Hair.hmf b/work/src/asset/hmf/testdata/Hair.hmf
+new file mode 100644
+index 0000000000000000000000000000000000000000000000000000000000000000..f629e33c5e4357cb0129135fa4af70a377b58a22ca2c9c1814469d78da0d01b7
+GIT binary patch
+literal 8965
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/work/src/asset/hmf/testdata/LICENSE.txt b/work/src/asset/hmf/testdata/LICENSE.txt
+new file mode 100644
+index 0000000..98af155
+--- /dev/null
++++ b/work/src/asset/hmf/testdata/LICENSE.txt
+@@ -0,0 +1 @@
++RiggedFigure: (c) Cesium, CC BY 4.0, de KhronosGroup/glTF-Sample-Assets.
+diff --git a/work/src/asset/hmf/testdata/RiggedFigure.hmf b/work/src/asset/hmf/testdata/RiggedFigure.hmf
+new file mode 100644
+index 0000000000000000000000000000000000000000000000000000000000000000..5f40c82d1ed841b727610512ef118781ddb1c75bda0b98b24f2c9a68f0903163
+GIT binary patch
+literal 5927
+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
+
+literal 0
+HcmV?d00001
+
+-- 
+2.43.0
+

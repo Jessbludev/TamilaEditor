@@ -3,6 +3,9 @@ name = "hmf"
 version = "0.1.0"
 edition = "2024"
 
+[dev-dependencies]
+hebras = { path = "../hebras" }
+
 [dependencies]
 blake3 = "1"
 glam = "0.29"

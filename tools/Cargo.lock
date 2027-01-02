@@ -160,6 +160,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hebras"
+version = "0.1.0"
+
+[[package]]
 name = "hmf"
 version = "0.1.0"
 dependencies = [
@@ -167,6 +171,7 @@ dependencies = [
  "blake3",
  "glam",
  "gltf",
+ "hebras",
  "serde_json",
  "zstd",
 ]

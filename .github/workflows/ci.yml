@@ -54,7 +54,7 @@ jobs:
       - name: Dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libglfw3-dev libgl1-mesa-dev xvfb cmake
+          sudo apt-get install -y --no-install-recommends libglfw3-dev libgl1-mesa-dev xvfb cmake libxrandr-dev libwayland-dev
       - name: Zig y Rust
         run: |
           python3 -m pip install --user --break-system-packages "ziglang==$ZIG_VERSION"
@@ -79,6 +79,16 @@ jobs:
             cmake --build "$HOME/goose/b" -j"$(nproc)"
           fi
           echo "$HOME/goose/b" >> "$GITHUB_PATH"
+      # El espejo TS se ejecuta directamente con Node: hace falta 22.6 o
+      # superior para el type stripping de los .ts (sin compilar por delante).
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Paridad del espejo TS
+        working-directory: artifacts/viewers/hebras
+        run: |
+          npm ci --no-audit --no-fund
+          npm run parity
       - name: verify.sh
         env:
           TAMILA_SKIP_FULL_SCAN: "1"

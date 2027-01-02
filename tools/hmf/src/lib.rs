@@ -18,6 +18,9 @@ const MAX_TOTAL_RAW: u64 = 1 << 30;
 
 pub const RAW: u16 = 0;
 pub const ZSTD: u16 = 1;
+/// Versión del chunk opcional `COLR` (va en `flags`). Los lectores que no lo
+/// conocen lo ignoran, por eso la versión del contenedor no cambia.
+pub const COLR_RGBA8: u16 = 1;
 
 #[derive(Debug)]
 pub struct Error(pub String);
