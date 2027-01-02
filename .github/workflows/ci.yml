@@ -54,7 +54,7 @@ jobs:
       - name: Dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libglfw3-dev libgl1-mesa-dev xvfb cmake
+          sudo apt-get install -y --no-install-recommends libglfw3-dev libgl1-mesa-dev xvfb cmake libxrandr-dev
       - name: Zig y Rust
         run: |
           python3 -m pip install --user --break-system-packages "ziglang==$ZIG_VERSION"
